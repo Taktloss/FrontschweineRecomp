@@ -1,0 +1,142 @@
+format_version = 5
+id = "hogsofwar.enhancement.free-look"
+version = "1.0.0"
+name = "Freie Kamera"
+author = "Taktloss"
+description = "Umschauen in der Schlacht mit rechtem Stick oder Maus."
+resolver = "declarative"
+save_compatibility = "shared"
+
+[[target]]
+game_id = "SLES-02767"
+
+[[feature]]
+id = "free-look"
+name = "Freie Kamera"
+description = "Rechter Stick oder Maus drehen und neigen die Kamera. Mit einer Waffe in der Hand zielen sie direkt. Beim klassischen Laufen schwenkt die Kamera hinter das Schwein zurück, sobald du läufst oder feuerst; beim modernen bleibt sie, wo du hinschaust. Escape gibt den Mauszeiger frei, ein Klick fängt ihn wieder."
+group = "Steuerung"
+default_enabled = true
+
+[[option]]
+feature = "free-look"
+id = "mouse_speed"
+label = "Maus-Empfindlichkeit"
+group = "Steuerung"
+type = "choice"
+default = "100"
+
+[[option.choice]]
+value = "25"
+label = "25 %"
+
+[[option.choice]]
+value = "50"
+label = "50 %"
+
+[[option.choice]]
+value = "75"
+label = "75 %"
+
+[[option.choice]]
+value = "100"
+label = "100 %"
+
+[[option.choice]]
+value = "125"
+label = "125 %"
+
+[[option.choice]]
+value = "150"
+label = "150 %"
+
+[[option.choice]]
+value = "200"
+label = "200 %"
+
+[[option.choice]]
+value = "250"
+label = "250 %"
+
+[[option.choice]]
+value = "300"
+label = "300 %"
+
+[[option]]
+feature = "free-look"
+id = "stick_speed"
+label = "Stick-Empfindlichkeit"
+group = "Steuerung"
+type = "choice"
+default = "100"
+
+[[option.choice]]
+value = "25"
+label = "25 %"
+
+[[option.choice]]
+value = "50"
+label = "50 %"
+
+[[option.choice]]
+value = "75"
+label = "75 %"
+
+[[option.choice]]
+value = "100"
+label = "100 %"
+
+[[option.choice]]
+value = "125"
+label = "125 %"
+
+[[option.choice]]
+value = "150"
+label = "150 %"
+
+[[option.choice]]
+value = "200"
+label = "200 %"
+
+[[option.choice]]
+value = "250"
+label = "250 %"
+
+[[option.choice]]
+value = "300"
+label = "300 %"
+
+[[option]]
+feature = "free-look"
+id = "invert_y"
+label = "Hoch und runter umkehren"
+group = "Steuerung"
+type = "boolean"
+default = "false"
+
+[[option]]
+feature = "free-look"
+id = "aim"
+label = "Mit Maus und Stick zielen"
+group = "Steuerung"
+type = "boolean"
+default = "true"
+
+[[option]]
+feature = "free-look"
+id = "walk"
+label = "Laufen"
+group = "Steuerung"
+type = "choice"
+default = "modern"
+
+[[option.choice]]
+value = "modern"
+label = "Modern"
+
+[[option.choice]]
+value = "classic"
+label = "Klassisch"
+
+[[plugin]]
+feature = "free-look"
+id = "hogsofwar.free-look"

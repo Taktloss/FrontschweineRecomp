@@ -1,0 +1,13 @@
+# Version record (as of 2026-12-31). psxrecomp, recomp-net and retcomm-rbengine
+# are NOT git references — that framework is vendored into psxrecomp/ (with its
+# nested lib/ dirs, plus one local fix re-done in the merge: tools/release_stage.py
+# _extract_tar_top_level falling back to
+# filter='tar' after the pinned CPython terminfo symlink false-positives
+# python's data filter on >=3.10 hosts) and the tree is the build source of
+# truth; the lines below name which upstream commits it was last taken from.
+# Only recomp-ui remains a git submodule, and its gitlink in the index is
+# authoritative — this file is documentation, not a gate.
+psxrecomp=d9eb38e4  local merge (not pushed) of the frontschweine fork e23b15f into 6fb94d03 (branch micro-maniacs, on upstream d9b177f4)
+recomp-ui=298a4c5 (298a4c5e7d5f553407e976cb085a89aef685003a)  submodule @ upstream master
+recomp-net=ee93f6d (ee93f6d3471ff54779bf7dc3ba4951d5ac9e4e52) vendored lib @ upstream main
+retcomm-rbengine=953b272 (953b272f4ddb453c3672ad10ddaf432604a4880f)  vendored lib @ upstream main

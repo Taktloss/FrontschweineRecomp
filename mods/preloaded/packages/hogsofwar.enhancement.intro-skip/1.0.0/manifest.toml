@@ -1,0 +1,22 @@
+format_version = 5
+id = "hogsofwar.enhancement.intro-skip"
+version = "1.0.0"
+name = "Intros überspringen"
+author = "Taktloss"
+description = "Überspringt die Videos beim Start."
+resolver = "declarative"
+save_compatibility = "shared"
+
+[[target]]
+game_id = "SLES-02767"
+
+[[feature]]
+id = "intro-skip"
+name = "Intros überspringen"
+description = "Firmenlogos und das lange Video beim Start werden übersprungen, Zwischenszenen nicht."
+group = "Komfort"
+default_enabled = false
+
+[[plugin]]
+feature = "intro-skip"
+id = "hogsofwar.intro-skip"

@@ -1,0 +1,166 @@
+format_version = 5
+id = "hogsofwar.cheat.cheats"
+version = "1.0.0"
+name = "Cheats"
+author = "Taktloss"
+description = "Cheats für die Schlacht und die Kampagne. Ohne Häkchen ändert sich nichts."
+resolver = "declarative"
+save_compatibility = "shared"
+
+[[target]]
+game_id = "SLES-02767"
+
+[[feature]]
+id = "cheats"
+name = "Cheats"
+description = "Jeder Cheat gilt nur für Schweine, die ein Mensch steuert. Beförderungspunkte und Mission landen im Spielstand, sobald du speicherst."
+group = "Cheats"
+default_enabled = true
+
+[[option]]
+feature = "cheats"
+id = "time"
+label = "Unbegrenzte Zugzeit"
+group = "Cheats"
+type = "boolean"
+default = "false"
+
+[[option]]
+feature = "cheats"
+id = "health"
+label = "Schweine unverwundbar"
+group = "Cheats"
+type = "boolean"
+default = "false"
+
+[[option]]
+feature = "cheats"
+id = "ammo"
+label = "Unbegrenzte Munition"
+group = "Cheats"
+type = "boolean"
+default = "false"
+
+[[option]]
+feature = "cheats"
+id = "points"
+label = "Beförderungspunkte auffüllen"
+group = "Cheats"
+type = "boolean"
+default = "false"
+
+[[option]]
+feature = "cheats"
+id = "mission"
+label = "Nächste Mission setzen"
+group = "Cheats"
+type = "choice"
+default = "keep"
+
+[[option.choice]]
+value = "keep"
+label = "unverändert"
+
+[[option.choice]]
+value = "1"
+label = "1"
+
+[[option.choice]]
+value = "2"
+label = "2"
+
+[[option.choice]]
+value = "3"
+label = "3"
+
+[[option.choice]]
+value = "4"
+label = "4"
+
+[[option.choice]]
+value = "5"
+label = "5"
+
+[[option.choice]]
+value = "6"
+label = "6"
+
+[[option.choice]]
+value = "7"
+label = "7"
+
+[[option.choice]]
+value = "8"
+label = "8"
+
+[[option.choice]]
+value = "9"
+label = "9"
+
+[[option.choice]]
+value = "10"
+label = "10"
+
+[[option.choice]]
+value = "11"
+label = "11"
+
+[[option.choice]]
+value = "12"
+label = "12"
+
+[[option.choice]]
+value = "13"
+label = "13"
+
+[[option.choice]]
+value = "14"
+label = "14"
+
+[[option.choice]]
+value = "15"
+label = "15"
+
+[[option.choice]]
+value = "16"
+label = "16"
+
+[[option.choice]]
+value = "17"
+label = "17"
+
+[[option.choice]]
+value = "18"
+label = "18"
+
+[[option.choice]]
+value = "19"
+label = "19"
+
+[[option.choice]]
+value = "20"
+label = "20"
+
+[[option.choice]]
+value = "21"
+label = "21"
+
+[[option.choice]]
+value = "22"
+label = "22"
+
+[[option.choice]]
+value = "23"
+label = "23"
+
+[[option.choice]]
+value = "24"
+label = "24"
+
+[[option.choice]]
+value = "25"
+label = "25"
+
+[[plugin]]
+feature = "cheats"
+id = "hogsofwar.cheats"

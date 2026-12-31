@@ -1,0 +1,128 @@
+# Frontschweine: Plan
+
+Basis: [castanhojfc/HogsOfWarRecomp](https://github.com/castanhojfc/HogsOfWarRecomp) (Zweig `frontschweine`), umgestellt auf die
+deutsche Disc SLES-02767. Die Werte dafür stammen aus [Nero2611/FrontschweineRecomp](https://github.com/Nero2611/FrontschweineRecomp).
+
+## Gewünscht (gewählt am 31.12.2026)
+
+- Plattformen: Linux, Steam Deck, Windows
+- Menü: eigenes Startmenü, Menü im laufenden Spiel, Fortsetzen und Intros überspringen, Belegung und Tastenbilder
+- Grafik: schärferes Bild, HD-Texturen und scharfe Schrift, Zwischenbilder, Effekte
+- Spielen: moderne Steuerung, Cheats, Online-Mehrspieler, mehr als 2 Controller
+- Extras: Mods, Karten-Editor, Veröffentlichung auf GitHub
+- Immer: Installationsordner wählen, fehlende Werkzeuge auf Knopfdruck
+
+## Reihenfolge
+
+1. [x] Deutsche Disc: erzeugen, bauen, Menü bis Trainingsmission, Demo-Schlachten
+2. [ ] Von Hand spielen: Ton, Videos, Speichern und Laden, Tempo
+3. [x] Framework angehoben: MicroMan-Stand `6fb94d03` mit den Änderungen von Nero2611 (`e23b15f`) gemischt
+       (Merge `d9eb38e4`).
+4. [x] Startmenü und Menü im Spiel: eigenes Menü in `menu/` (siehe unten)
+5. [ ] Grafik (interne Auflösung ab Werk 4x; HD-Texturen als Mod vorhanden, noch ungetestet; Zwischenbilder brauchen
+       `render_thread` und `offer_frame_generation`; Umgebungsverdeckung fehlt im Framework)
+6. [x] Belegung, Tastenhinweise je Gerät, Fortsetzen, Intros überspringen
+7. [~] Cheats sind drin (siehe unten). Offen: mehr Controller (prüfen, was das Spiel hergibt), Online
+8. [~] Moderne Steuerung: freie Kamera (rechter Stick, Maus), Laufen aus Sicht der Kamera (siehe unten), die Übersicht
+       der Steuerung im Menü und Tastatur+Maus-Belegung sind drin.
+       Empfindlichkeit und Umkehren stehen im Menü. Zielen mit Maus und rechtem Stick ist drin. Offen: Gyro, Zielen in Fahrzeugen, Test mit echtem Pad
+9. [ ] Mods, Pakete für Windows und Steam Deck, GitHub
+10. [ ] Karten-Editor (Skill `level-editor`; `Maps/` hat je Karte mehrere Dateien: PMG-Familie, POM, PTM, MTM, MMM, GEN)
+
+## Bauen
+
+```bash
+python3 psxrecomp/psxrecomp_cli.py generate --project-root . --disc "<Pfad>/Frontschweine (Germany).cue"
+python3 psxrecomp/psxrecomp_cli.py rebuild --project-root . --build-dir build --no-pgo
+```
+
+## Testen
+
+Bauen mit `-DPSX_DEBUG_TOOLS=ON`, starten mit `PSX_DEBUG_SERVER=1 ... --headless --no-launcher --debug-port 4477`,
+steuern mit `tools/spiel.py`. Die Karte „Krabbeldecke“ ist mit Absicht knallbunt, kein Grafikfehler.
+
+## Menü (`menu/`)
+
+- Startmenü ersetzt den recomp-ui-Launcher, Menü im Spiel ist ein eigener `psx_menu_set_provider`. Eingehängt nur über
+  Compile-Definitionen in `CMakeLists.txt`; Framework und recomp-ui sind dafür nicht geändert.
+- Im Spiel: F10, Ctrl+L oder Select + linker Stick gedrückt. F3 wechselt „Original“/„Verbessert“.
+- `menu.ini` neben dem Programm merkt Sprache, Lautstärke und Darstellung. `PSX_OLD_MENU=1` zeigt das alte Menü.
+- Tests: `cmake -S menu/tests -B <Ordner> && cmake --build <Ordner> && ctest --test-dir <Ordner>`; `bilder <Ordner>` malt alle Seiten.
+- „Zum Startmenü“ startet das Programm neu (die Rückkehr im selben Lauf hat das Framework nur mit Netzwerkspiel).
+- `SIGTERM` (so beendet Steam) speichert im Spiel wie das Schließen des Fensters.
+- Ungeprüft: echtes Gamepad, Steam Deck, Ton mit den Ohren.
+
+## Kamera (SLES-02767, Kampfmodul)
+
+- `0x8005C2D4` kopiert je Bild das Kameraziel (`*0x8007764C`) in die Kamera (`0x801036B0` in der Trainingsmission).
+- Ziel: `+0x14` Zeiger auf das Auge, `+0x7C` Schwein (x, Höhe, z als 16 Bit), `+0x9C` Modus (4 = folgt), `+0xA0/+0xA4` Neigung/Drehung.
+- Kamera: `+0x334` Auge (3 Worte), `+0x340` Neigung, `+0x344` Drehung (4096 = Vollkreis). `0x8005E230` baut die Ansicht.
+- 60 Hz ist ab Werk aus (Mod-Seite).
+
+## Schlacht: Adressen (SLES-02767)
+
+- Schlachtverwalter `*0x800F6F08` (zwischen den Schlachten 0): `+0x42C` Zuglänge und `+0x468` verstrichene Zeit
+  (Hundertstel), `+0x49C` laufender Zug, darin `+0x0C` das Schwein am Zug.
+- Teams `0x8002B5B8`, je `0x26C`: `+0x01` Schweine, `+0x16` Beförderungspunkte (16 Bit), `+0x19` nächste Mission,
+  `+0x264` 1 = von einem Menschen gesteuert.
+- Schwein: `+0x5C` Leben (mal 128), `+0xC8` Drehung, `+0x290` Neigung der Waffe (16 Bit, oben positiv, -1023..1024),
+  `+0x1B4` Inventar (je 12 Byte: Waffe, Anzahl), `+0x268` Einträge darin, `+0x26C` 0 = zu Fuß, `+0x274` Waffe in der Hand,
+  `+0x278` deren Anzahl, `+0x280`/`+0x304` 1 = zielt, `+0x36C` Eintrag im Team.
+- `0x800A5204(Schwein, Schritt)` neigt die Waffe mit den Grenzen des Spiels, `0x800A5994` dreht zu Fuß.
+- `0x800A1F08(Schwein, Schaden*128, Art)` zieht Leben ab. `0x800A4140`/`0x800A4150` zählen die Munition herunter.
+- Kameramodus 14 = Zielfernrohr (L1 gehalten).
+- Waffennummern (Auswahl): 4 Säbel, 7 Gewehr, 15 Raketenwerfer, 16 Lenkrakete, 19 Granate, 28 Mörser.
+- Eingebaute Teamnamen (geprüft bei `0x80076838`, nicht ausprobiert): „MARDY PIGS“ (Team „TEAM LARD“),
+  „PRYING PIGS“ und „WATA PORK“ (spielen Filme ab). Nur Spielereien.
+
+## Cheats und Zielen (`mods/plugins/cheats.c`, `camera_look.c`)
+
+- Seite „Cheats“ im Menü, alles ab Werk aus, nur für Teams von Menschen. Zeit, Leben, Munition wirken in der Schlacht
+  und werden nicht gespeichert; Punkte und Mission ändern den Spielstand, sobald man speichert.
+- Die Mission wird nur beim Umstellen im laufenden Spiel gesetzt, und erst zwischen zwei Schlachten.
+- Zielen schreibt Drehung und Neigung direkt, solange ein Mensch eine Waffe hält. Geprüft: Gewehr mit Zielfernrohr
+  trifft, der Raketenwerfer fliegt in die gezielte Richtung.
+- Ungeprüft: Fahrzeuge und Geschütze (dort bleibt die Maus freie Kamera), Ertrinken mit „unverwundbar“.
+
+## Laufen und Übersicht (`camera_look.c`, `menu/hm_diagram.inc`)
+
+- Option `walk` der freien Kamera: `modern` (ab Werk) oder `classic` (genau wie vorher). Braucht nach `generate` die
+  beiden Einsprünge `0x800B341C` und `0x800D1A68` (`game.toml`, `mod_function_entry_funcs`).
+- `0x800D1A68` steuert das Schwein am Zug; davor werden Tasten und Sticks umgeschrieben und das Schwein gedreht.
+  Zug `+0x118` = Controller. Tasten des Spiels: `*0x800F6F08 + 0x3D4`, Sticks ab `+0x3D8` (lx, ly, rx, ry).
+- `0x800B341C` liefert der Kamera (Aufrufer in `0x80095000..0x8009A000`) die Blickrichtung des Schweins; dort kommt
+  die Richtung des Spielers zurück, damit die Kamera beim Umdrehen stehen bleibt.
+- Die ursprüngliche Steuerung gilt mit Waffe in der Hand, in der Ich-Sicht (L1), in Fahrzeugen und Geschützen.
+- Zustand in `*0x800F6F08 + 0x4B0`: 6 läuft, 8 Pause, 10 Waffenmenü, 11 Sprung.
+- Namen der Tasten laut Seite „Steuerung“ des Spiels: Viereck springen, Kreis Menü, Kreuz Aktion & Feuer, Dreieck
+  abbrechen sowie betreten/verlassen, L1 Kamera, R1 höher, R2 tiefer zielen, Start Pause. L2 und Select: nichts.
+- Geprüft: Richtungen bei Kamerawinkeln 0/90/180/270, schräge Stickwinkel, Sprünge, Waffe ziehen und schießen,
+  „klassisch“, zweiter Controller-Weg, im Fenster mit Tastatur und Maus, Umschalten im laufenden Spiel.
+- Ungeprüft: echtes Gamepad (auch der Gerätewechsel der Übersicht am laufenden Spiel), Fahrzeuge, Geschütze,
+  Fallschirm, Wasser, Spielgefühl.
+
+## Veröffentlichung
+
+- Lizenz PolyForm Noncommercial (Vorlage und psxrecomp), Nennungen übernehmen.
+
+## Lokale Änderungen am Framework
+
+- `recompiler/lib/rabbitizer/*/generated/` ergänzt (fehlte in der Vorlage, ohne sie baut der Recompiler unter Linux nicht).
+- `runtime/src/main.cpp`: `keybinds.ini` wird im Ordner des Programms gesucht (unter Linux wurde sie nie gelesen).
+
+`psx_mod_set_port_pads(port, ids, count)` (`main.cpp`, `mod_plugins.h`): ein Port liest die genannten Gamepads statt
+seines eigenen; Belegung, Totzonen und Vibration bleiben. Dazu öffnet Back+L3 das Menü auch auf diesen Pads.
+
+## Mehrere Gamepads (`menu/hm_pads*.{h,cpp}`)
+
+- Das Spiel reicht einen Controller herum: in der Schlacht liest es nur Port 1. Bis zu 4 Spieler.
+- Seite Steuerung → Spieler und Gamepads. „Nur wer am Zug ist“ ist aus (Vorgabe: jedes Gamepad).
+- Offen: Die Teamplätze werden nicht geleert. Nach einem Mehrspielerspiel können in der Kampagne alte
+  „Menschen“-Teams stehen bleiben; mit eingeschalteter Option steuert dann nur das Pad von Spieler 1.
+- Test-Pads (nur Debug-Build): `PSX_TEST_PADS=<Datei>`.
+
+## Zwischenbilder
+
+Seite Bild → „Zwischenbilder (Versuch)“, Vorgabe aus, gilt ab Neustart (`render_thread` + `frame_generation`).
+**Nie im Spiel gelaufen oder gemessen.** Offen: HUD, Namensschilder (Sprites werden nicht interpoliert),
+Karte, Kameraschnitte, freie Kamera, Mauszielen, Bildabstände, Kosten.

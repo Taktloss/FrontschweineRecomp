@@ -1,0 +1,30 @@
+# Eine Versionsmarke (v1.2.3) erzeugt das Release mit dem Installationspaket. Das Spiel selbst wird nie hier gebaut:
+# dafür braucht es die Disc des Spielers.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  paket:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - name: Paket packen
+        run: |
+          name="FrontschweineRecomp-${GITHUB_REF_NAME}-linux-setup"
+          mkdir -p "dist/$name"
+          tar --exclude=./dist --exclude=.git --exclude=.github -cf - . | tar -C "dist/$name" -xf -
+          tar -C dist -czf "dist/$name.tar.gz" "$name"
+      - name: Release anlegen
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >
+          gh release create "$GITHUB_REF_NAME" dist/*.tar.gz --title "Frontschweine Recompiled $GITHUB_REF_NAME"
+          --notes "Installationspaket für Linux: entpacken und ./installieren.sh starten. Du brauchst deine eigene Disc (SLES-02767). Kein Spielcode und keine Spieldaten enthalten."

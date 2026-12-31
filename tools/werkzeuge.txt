@@ -1,0 +1,8 @@
+# Prüfung|Fedora|Debian, Ubuntu|Arch|wofür|macOS (Homebrew). Ein ? davor heißt: geht auch ohne.
+# Compiler, CMake und Ninja lädt das Framework beim ersten Bauen selbst.
+befehl:python3|python3|python3|python|Python 3
+befehl:git|git|git|git|Git
+befehl:gcc|gcc|gcc|gcc|C-Compiler für nachgeladenen Spielcode
+datei:/usr/include/openssl/sha.h|openssl-devel|libssl-dev|openssl|OpenSSL zum Entwickeln
+?datei:/usr/include/SDL3/SDL.h|SDL3-devel|libsdl3-dev|sdl3|SDL3, sonst lädt CMake es selbst
+?sh:command -v kdialog zenity|zenity|zenity|zenity|Fenster zum Auswählen
