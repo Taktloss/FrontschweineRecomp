@@ -441,7 +441,12 @@ void page(const Painter &q, const View &v, const Menu &m) {
     const bool later = here >= 0 && here < (int)s.rows.size() && s.rows[here].restart;
     std::string help = m.help();
     if (later && !m.asking()) help += std::string(help.empty() ? "" : " ") + T(Text::NextStart) + ".";
-    q.wrapped(q.f.small, 384, 632, m.asking() ? rgb(0xffd27a) : HELP, help, 826, 2);
+    if (s.progress >= 0) {
+        q.box(420, 558, 748, 22, SLOT, 11);
+        q.box(420, 558, std::max(22.f, 748 * std::min(1.f, s.progress)), 22, LAMP, 11);
+    }
+    const bool noted = !s.note.empty() && !m.asking();
+    q.wrapped(q.f.small, 384, 632, m.asking() || noted ? rgb(0xffd27a) : HELP, noted ? s.note : help, 826, 2);
 }
 
 void entries(const Painter &q, const Menu &m) {
@@ -562,8 +567,9 @@ void draw(ImDrawList *d, const Fonts &fonts, const Menu &m, const View &v) {
         nameplate(q, 196, 162, 220, 28, "RECOMPILED", q.f.small);
         if (!v.in_game) emblem(q, 910, 380, v.time);
         entries(q, m);
-        const std::string help = m.help();
-        if (!help.empty()) q.wrapped(q.f.small, 80, 626, m.asking() ? rgb(0xffd27a) : HELP, help, v.in_game ? 1100 : 560, 2);
+        const bool noted = !now.note.empty() && !m.asking();
+        const std::string help = noted ? now.note : m.help();
+        if (!help.empty()) q.wrapped(q.f.small, 80, 626, m.asking() || noted ? rgb(0xffd27a) : HELP, help, v.in_game || noted ? 1100 : 560, 2);
     } else if (now.diagram) {
         diagram(q, v, m);
     } else {

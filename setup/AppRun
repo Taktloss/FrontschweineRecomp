@@ -1,0 +1,23 @@
+#!/bin/bash
+# Installed and up to date: the game. Else: the setup. "--setup" opens the setup in any case.
+app=$(dirname "$(readlink -f "$0")")
+ort=$(head -n1 "${XDG_CONFIG_HOME:-$HOME/.config}/frontschweine/ort" 2>/dev/null)
+ort=${ort:-${XDG_DATA_HOME:-$HOME/.local/share}/frontschweine}
+
+spielen() {
+    cd "$ort" || exit 1
+    unset APPIMAGE
+    exec ./Frontschweine_Recompiled --disc "$ort/quelle/disc/Frontschweine (Germany).cue" --memcard-dir "$ort/saves" "$@"
+}
+
+if [ "${1:-}" = --setup ]; then
+    shift
+elif [ "$(cat "$app/stand")" = "$(cat "$ort/stand" 2>/dev/null)" ] && [ -x "$ort/Frontschweine_Recompiled" ] && [ -f "$ort/quelle/disc/Frontschweine (Germany).cue" ]; then
+    spielen "$@"
+fi
+"$app/setup" "$app"
+code=$?
+[ $code = 10 ] || exit $code
+ort=$(head -n1 "${XDG_CONFIG_HOME:-$HOME/.config}/frontschweine/ort" 2>/dev/null)
+ort=${ort:-${XDG_DATA_HOME:-$HOME/.local/share}/frontschweine}
+spielen "$@"

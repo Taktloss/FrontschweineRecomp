@@ -44,6 +44,8 @@ struct Screen {
     std::vector<Row> rows;
     std::string empty;         /* said when there are no rows */
     std::string status;        /* the line at the bottom */
+    std::string note;          /* said instead of the help of the row, when something is wrong or going on */
+    float progress = -1;       /* 0 to 1 draws a bar under the rows */
 };
 
 /* Waiting for the player to press what an action should be on. */

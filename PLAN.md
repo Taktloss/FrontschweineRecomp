@@ -26,7 +26,7 @@ deutsche Disc SLES-02767. Die Werte dafür stammen aus [Nero2611/FrontschweineRe
 8. [~] Moderne Steuerung: freie Kamera (rechter Stick, Maus), Laufen aus Sicht der Kamera (siehe unten), die Übersicht
        der Steuerung im Menü und Tastatur+Maus-Belegung sind drin.
        Empfindlichkeit und Umkehren stehen im Menü. Zielen mit Maus und rechtem Stick ist drin. Offen: Gyro, Zielen in Fahrzeugen, Test mit echtem Pad
-9. [ ] Mods, Pakete für Windows und Steam Deck, GitHub
+9. [~] GitHub und Einrichtungs-AppImage für Linux/Steam Deck sind drin (siehe unten). Offen: Mods, Windows, Test auf dem Deck
 10. [ ] Karten-Editor (Skill `level-editor`; `Maps/` hat je Karte mehrere Dateien: PMG-Familie, POM, PTM, MTM, MMM, GEN)
 
 ## Bauen
@@ -35,6 +35,16 @@ deutsche Disc SLES-02767. Die Werte dafür stammen aus [Nero2611/FrontschweineRe
 python3 psxrecomp/psxrecomp_cli.py generate --project-root . --disc "<Pfad>/Frontschweine (Germany).cue"
 python3 psxrecomp/psxrecomp_cli.py rebuild --project-root . --build-dir build --no-pgo
 ```
+
+## Einrichtungs-AppImage (`setup/`, `tools/setup-appimage.sh`)
+
+- `setup.cpp` ist die Oberfläche (Aussehen aus `menu/`), `install.py` prüft die Disc, lädt die Werkzeuge
+  (`cmake-clang-v1` 1.0.14, fest mit Prüfsumme), erzeugt, baut und kopiert. `AppRun` startet ein fertiges Spiel direkt.
+- Im AppImage liegt nur, was in git liegt, dazu Python und `make`. Kein Spielcode, nichts von der Disc.
+- Im Zielordner: das Spiel oben, `quelle/` (mit Kopie der Disc), `werkzeuge/`, `installation.log`. Rund 3,3 GB.
+- Gebaut wird gegen das Sysroot der Werkzeuge; FreeType und OpenSSL des Systems sind abgeschaltet, sonst hängt das
+  Ergebnis am Rechner.
+- Geprüft im Arch-Container ohne Compiler und `/usr/include`. Ungeprüft: Steam Deck, echtes Gamepad.
 
 ## Testen
 

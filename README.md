@@ -4,7 +4,8 @@
 rekompiliert. Kein Emulator, kein BIOS nötig.
 
 > Du brauchst das Originalspiel. Dieses Repository enthält weder Spielcode noch Spieldaten; beides entsteht erst beim Bauen auf
-> deinem Rechner. Darum gibt es auch kein fertiges Programm zum Herunterladen.
+> deinem Rechner. Darum lädst du kein fertiges Spiel, sondern eine
+> Einrichtung, die es baut.
 
 ## Was dazukommt
 
@@ -16,23 +17,30 @@ rekompiliert. Kein Emulator, kein BIOS nötig.
 - Aus der Vorlage: Sofort-Laden, schnellere Computergegner, 60-Hz-Modus (ab Werk aus)
 - Versuchsweise: Zwischenbilder (noch nicht im Spiel erprobt)
 
-## Installieren (Linux)
+## Installieren (Linux und Steam Deck)
 
-Du brauchst die deutsche Fassung **SLES-02767** als `.cue` mit drei `.bin`-Spuren (samt `.sbi`, falls vorhanden).
+Du brauchst die deutsche Fassung **SLES-02767** als `.cue` mit drei `.bin`-Spuren (samt `.sbi`, falls vorhanden), rund
+6 GB freien Platz und beim ersten Mal Internet (833 MB Werkzeuge).
 
-1. Unter [Releases](../../releases/latest) das Paket herunterladen und entpacken.
-2. `./installieren.sh` starten. Es prüft die Werkzeuge, fragt nach Disc und Zielordner und baut das Spiel.
+1. Unter [Releases](../../releases/latest) `Frontschweine-Setup-x86_64.AppImage` herunterladen und ausführbar machen
+   (Rechtsklick → Eigenschaften → Berechtigungen).
+2. Starten, „Disc wählen“, „Installieren“. Werkzeuge werden geladen und das Spiel wird auf deinem Rechner gebaut.
+3. „Spielen“. Jeder spätere Start des AppImage führt gleich ins Spiel.
 
-Aus dem Git-Klon: `git clone --recursive https://github.com/Taktloss/FrontschweineRecomp` und dort `./installieren.sh`.
+Root-Rechte oder Pakete des Systems braucht es nicht. Alles liegt in `~/.local/share/frontschweine` (oder im gewählten
+Ordner). Eine neue Fassung des AppImage baut das Spiel neu, Einstellungen und Spielstände bleiben. Die Einrichtung öffnet
+sich mit `--setup` erneut. Zum Entfernen den Ordner und `~/.config/frontschweine` löschen.
 
-### Steam Deck
+**Steam Deck:** Das AppImage im Desktop-Modus laden und in Steam als „Steam-fremdes Spiel“ hinzufügen. Installieren geht im
+Desktop- oder im Spielmodus, nur mit dem Gamepad. Die SD-Karte findet sich unter „Laufwerk …“.
 
-Auf dem PC installieren (wie oben), dann im Zielordner `tools/steamdeck.sh` starten. Es baut `dist/Frontschweine.AppImage`,
-eine Datei mit Spiel, Disc und Spielständen. Aufs Deck kopieren, oder mit SSH direkt: `tools/steamdeck.sh deck@steamdeck`.
-Auf dem Deck im Desktop-Modus ausführbar machen und in Steam als „Steam-fremdes Spiel“ hinzufügen.
-Die Datei nicht weitergeben, sie enthält dein Spiel.
+### Befehlszeile
 
-**Stand:** unter Linux (Nobara/Fedora) gespielt. Auf dem Steam Deck selbst und unter Windows noch nicht erprobt.
+`git clone --recursive https://github.com/Taktloss/FrontschweineRecomp` (oder das `.tar.gz` aus dem Release) und dort
+`./installieren.sh`. Mit `tools/steamdeck.sh` entsteht daraus ein AppImage mit Spiel und Disc (nicht weitergeben).
+
+**Stand:** unter Linux (Nobara/Fedora) gespielt. Die Einrichtung ist in einem nackten Arch-Container ohne Compiler und
+ohne Entwicklerpakete geprüft. Auf dem Steam Deck selbst und unter Windows noch nicht erprobt.
 
 ## Herkunft und Lizenz
 

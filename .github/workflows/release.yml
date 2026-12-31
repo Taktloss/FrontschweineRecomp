@@ -1,5 +1,5 @@
-# Eine Versionsmarke (v1.2.3) erzeugt das Release mit dem Installationspaket. Das Spiel selbst wird nie hier gebaut:
-# dafür braucht es die Disc des Spielers.
+# Eine Versionsmarke (v1.2.3) erzeugt das Release: das AppImage mit der Einrichtung und das Paket für die Befehlszeile.
+# Das Spiel selbst wird nie hier gebaut: dafür braucht es die Disc des Spielers.
 name: Release
 
 on:
@@ -11,20 +11,24 @@ permissions:
 
 jobs:
   paket:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v4
         with:
           submodules: recursive
+      - name: AppImage bauen
+        run: tools/setup-appimage.sh
       - name: Paket packen
         run: |
           name="FrontschweineRecomp-${GITHUB_REF_NAME}-linux-setup"
           mkdir -p "dist/$name"
-          tar --exclude=./dist --exclude=.git --exclude=.github -cf - . | tar -C "dist/$name" -xf -
+          tar --exclude=./dist --exclude=./.cache --exclude=.git --exclude=.github -cf - . | tar -C "dist/$name" -xf -
           tar -C dist -czf "dist/$name.tar.gz" "$name"
       - name: Release anlegen
         env:
           GH_TOKEN: ${{ github.token }}
         run: >
-          gh release create "$GITHUB_REF_NAME" dist/*.tar.gz --title "Frontschweine Recompiled $GITHUB_REF_NAME"
-          --notes "Installationspaket für Linux: entpacken und ./installieren.sh starten. Du brauchst deine eigene Disc (SLES-02767). Kein Spielcode und keine Spieldaten enthalten."
+          gh release create "$GITHUB_REF_NAME" dist/*.AppImage dist/*.tar.gz --title "Frontschweine Recompiled $GITHUB_REF_NAME"
+          --notes "Frontschweine-Setup-x86_64.AppImage herunterladen, ausführbar machen, starten und die eigene Disc (SLES-02767) wählen:
+          Das Spiel wird auf deinem Rechner gebaut. Das .tar.gz ist der Weg über die Befehlszeile (./installieren.sh).
+          Kein Spielcode und keine Spieldaten enthalten."
