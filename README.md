@@ -25,7 +25,14 @@ Du brauchst die deutsche Fassung **SLES-02767** als `.cue` mit drei `.bin`-Spure
 
 Aus dem Git-Klon: `git clone --recursive https://github.com/Taktloss/FrontschweineRecomp` und dort `./installieren.sh`.
 
-**Stand:** unter Linux (Nobara/Fedora) gespielt. Steam Deck und Windows sind nicht geprüft.
+### Steam Deck
+
+Auf dem PC installieren (wie oben), dann im Zielordner `tools/steamdeck.sh` starten. Es packt Spiel, Disc und Spielstände nach
+`dist/steamdeck/Frontschweine`. Den Ordner aufs Deck kopieren, oder mit SSH direkt: `tools/steamdeck.sh deck@steamdeck`.
+Auf dem Deck im Desktop-Modus in Steam „Steam-fremdes Spiel hinzufügen“, `start.sh` wählen (Dateityp: alle Dateien).
+Den Ordner nicht weitergeben, er enthält dein Spiel.
+
+**Stand:** unter Linux (Nobara/Fedora) gespielt. Auf dem Steam Deck selbst und unter Windows noch nicht erprobt.
 
 ## Herkunft und Lizenz
 
