@@ -27,10 +27,10 @@ Aus dem Git-Klon: `git clone --recursive https://github.com/Taktloss/Frontschwei
 
 ### Steam Deck
 
-Auf dem PC installieren (wie oben), dann im Zielordner `tools/steamdeck.sh` starten. Es packt Spiel, Disc und Spielstände nach
-`dist/steamdeck/Frontschweine`. Den Ordner aufs Deck kopieren, oder mit SSH direkt: `tools/steamdeck.sh deck@steamdeck`.
-Auf dem Deck im Desktop-Modus in Steam „Steam-fremdes Spiel hinzufügen“, `start.sh` wählen (Dateityp: alle Dateien).
-Den Ordner nicht weitergeben, er enthält dein Spiel.
+Auf dem PC installieren (wie oben), dann im Zielordner `tools/steamdeck.sh` starten. Es baut `dist/Frontschweine.AppImage`,
+eine Datei mit Spiel, Disc und Spielständen. Aufs Deck kopieren, oder mit SSH direkt: `tools/steamdeck.sh deck@steamdeck`.
+Auf dem Deck im Desktop-Modus ausführbar machen und in Steam als „Steam-fremdes Spiel“ hinzufügen.
+Die Datei nicht weitergeben, sie enthält dein Spiel.
 
 **Stand:** unter Linux (Nobara/Fedora) gespielt. Auf dem Steam Deck selbst und unter Windows noch nicht erprobt.
 
