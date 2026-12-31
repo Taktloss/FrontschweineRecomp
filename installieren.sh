@@ -33,7 +33,7 @@ ziel=$(readlink -m "${ziel:-$vorgabe}")
 mkdir -p "$ziel"
 echo "Zielordner: $ziel ($(df -h --output=avail "$ziel" | tail -1 | tr -d ' ') frei, etwa 2 GB nötig)"
 if [ "$ziel" != "$QUELLE" ]; then
-    tar -C "$QUELLE" --exclude=./.git --exclude=./build --exclude=./disc --exclude=./generated --exclude=./.cache -cf - . | tar -C "$ziel" -xf -
+    tar -C "$QUELLE" --exclude=./.git --exclude=./build --exclude=./disc --exclude=./generated --exclude=./.cache --exclude=./psxrecomp/recompiler/build --exclude=./psxrecomp/.cache -cf - . | tar -C "$ziel" -xf -
 fi
 
 cd "$ziel"
