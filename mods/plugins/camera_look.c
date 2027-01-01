@@ -16,6 +16,11 @@
  * they turn the hog and raise or lower the weapon directly, within the limits
  * the game's own aiming (0x800A5204) keeps.
  *
+ * The same in a vehicle with a gun and at a gun emplacement. There the movement
+ * is collected and handed to the game's own turn (0x800A5994) and pitch
+ * (0x800A5204) functions from its player control, so limits, barrel and the
+ * vehicle's way of turning stay the game's.
+ *
  * Modern walking replaces the tank controls while a player's hog is on foot
  * without a weapon. The camera then keeps the direction the player gave it: the
  * camera code is told that the hog faces that way, whatever it really faces.
@@ -108,6 +113,22 @@ extern int hm_net_turn_seat(void);
 #define AIM_SCOPE         0.3f /* the scope magnifies */
 #define PAUSE_MS         250u  /* the turn clock stands still */
 
+/* Vehicles and emplacements: the hog sits in the object at HOG_MOUNT. */
+#define HOG_MOUNT       0xC4u
+#define HOG_STATE_VEHICLE 3u
+#define HOG_STATE_GUN     4u
+#define VEHICLE_TYPE    0xD4u  /* 1 and 3 carry a gun */
+#define VEHICLE_FLAGS   0xF0u  /* half */
+#define VEHICLE_TURNING 0x0Cu  /* a turn is waiting to be made */
+#define GUN_TYPE       0x104u  /* 0 and 3 can be aimed, 4 is a shelter */
+#define BATTLE_STATE   0x4B0u
+#define BATTLE_RUNNING     6u
+#define FN_TURN   0x800A5994u  /* a0 hog, a1 step */
+#define FN_PITCH  0x800A5204u
+#define TURN_WORD  0x27BDFFD0u
+#define PITCH_WORD 0x27BDFFD8u
+#define MOUNT_STEP_MAX   512   /* per game frame */
+
 /* What one participant sends each tick: flags, then halves, low byte first:
  * mouse movement in quarter counts (x, y), right stick in thousandths (x, y),
  * and the left stick as two bytes. */
@@ -134,6 +155,7 @@ static uint64_t s_last_view_ms;
 static int s_mouse_free; /* the player let the pointer go with Escape */
 static int s_aim = 1;
 static float s_aim_yaw, s_aim_pitch; /* what is left below one unit */
+static uint32_t s_gunner;      /* the hog whose mounted gun is aimed, 0: none */
 static uint32_t s_clock;
 static uint64_t s_clock_ms;
 static float s_mouse_speed = 1.0f, s_stick_speed = 1.0f, s_invert = 1.0f;
@@ -259,6 +281,21 @@ static uint32_t aiming_hog(void) {
     return hog;
 }
 
+/* The hog of a player sitting at a gun that can be aimed, 0 if there is none. */
+static uint32_t mounted_hog(void) {
+    const uint32_t hog = turn_hog();
+    if (!(s_net ? (s_in[0] & NET_AIM) != 0 : s_aim) || !human_hog(hog)) return 0;
+    const uint32_t state = psx_mod_read_word(hog + HOG_STATE);
+    const uint32_t mount = psx_mod_read_word(hog + HOG_MOUNT);
+    if ((state != HOG_STATE_VEHICLE && state != HOG_STATE_GUN) || !ram_pointer(mount))
+        return 0;
+    const uint32_t type = psx_mod_read_word(mount + (state == HOG_STATE_VEHICLE
+                                                         ? VEHICLE_TYPE : GUN_TYPE));
+    const int gun = state == HOG_STATE_VEHICLE ? type == 1u || type == 3u
+                                               : type == 0u || type == 3u;
+    return gun ? hog : 0;
+}
+
 /* The game is paused when its turn clock does not move. */
 static int game_paused(uint64_t now) {
     const uint32_t battle = psx_mod_read_word(BATTLE_POINTER);
@@ -343,6 +380,24 @@ static uint64_t now_ms(void) {
     return s_net ? (uint64_t)s_tick * TICK_MS : SDL_GetTicks();
 }
 
+#ifndef PSX_NO_DEBUG_TOOLS
+/* HM_TEST_LOOK=<file> "mx my rx ry lx ly": mouse counts per tick, sticks
+ * -32767..32767, as if this player moved them (tools/netztest.py). */
+static void test_look(float* mx, float* my, int stick[4]) {
+    const char* path = getenv("HM_TEST_LOOK");
+    FILE* f = path ? fopen(path, "r") : NULL;
+    if (!f) return;
+    float x, y;
+    int v[4];
+    if (fscanf(f, "%f %f %d %d %d %d", &x, &y, &v[0], &v[1], &v[2], &v[3]) == 6) {
+        *mx = x;
+        *my = y;
+        memcpy(stick, v, sizeof v);
+    }
+    fclose(f);
+}
+#endif
+
 static void update_offset(uint32_t camera) {
     const uint64_t now = now_ms();
     float dt = (float)(now - s_last_view_ms) / 1000.0f;
@@ -367,13 +422,32 @@ static void update_offset(uint32_t camera) {
         SDL_GetRelativeMouseState(&mx, &my);
         SDL_Window* window = SDL_GetKeyboardFocus();
         if (resumed || !window || !SDL_GetWindowRelativeMouseMode(window)) mx = my = 0.0f;
+#ifndef PSX_NO_DEBUG_TOOLS
+        int stick[4] = { 0, 0, 0, 0 };
+        test_look(&mx, &my, stick);
+        if (stick[0]) sx = stick_value(stick[0]);
+        if (stick[1]) sy = stick_value(stick[1]);
+#endif
     }
 
     const int paused = game_paused(now);
     const int held = !paused && hold_camera();
     const uint32_t hog = paused ? 0 : aiming_hog();
+    const uint32_t gunner = paused ? 0 : mounted_hog();
+    /* Not in the weapon menu, nor once the shot is on its way. */
+    const int aims = gunner && psx_mod_read_word(psx_mod_read_word(BATTLE_POINTER) +
+                                                 BATTLE_STATE) == BATTLE_RUNNING;
+    if (gunner != s_gunner || !aims) s_aim_yaw = s_aim_pitch = 0.0f;
+    s_gunner = gunner;
     if (s_holding && !held) s_yaw = 0.0f;
     s_holding = held;
+    if (gunner) {
+        s_yaw = s_pitch = 0.0f;
+        if (!aims) return;
+        s_aim_yaw += mx * AIM_YAW * mouse_speed + sx * AIM_STICK_YAW * stick_speed * dt;
+        s_aim_pitch -= invert * (my * AIM_PITCH * mouse_speed + sy * AIM_STICK_PITCH * stick_speed * dt);
+        return;
+    }
     if (hog) {
         const uint32_t target = psx_mod_read_word(TARGET_POINTER);
         const float scope = ram_pointer(target) &&
@@ -581,10 +655,44 @@ static void walk(uint32_t battle) {
     psx_mod_write_byte(battle + BATTLE_STICKS + 1u, (uint8_t)stick);
 }
 
+/* The whole units collected so far, at most one frame's worth. */
+static int take_step(float* left) {
+    int step = (int)*left;
+    if (step > MOUNT_STEP_MAX || step < -MOUNT_STEP_MAX) {
+        step = step > 0 ? MOUNT_STEP_MAX : -MOUNT_STEP_MAX;
+        *left = 0.0f; /* no turning on after the mouse has stopped */
+    } else {
+        *left -= (float)step;
+    }
+    return step;
+}
+
+static void aim_mounted(CPUState* cpu, uint32_t battle) {
+    const uint32_t hog = mounted_hog();
+    if (!hog || hog != s_gunner || psx_mod_read_word(FN_TURN) != TURN_WORD ||
+        psx_mod_read_word(FN_PITCH) != PITCH_WORD) return;
+    /* An analog pad's right stick would raise the gun a second time. */
+    psx_mod_write_byte(battle + BATTLE_STICKS + 3u, 0u);
+    /* A vehicle takes half of the step it is given, an emplacement a quarter.
+     * The vehicle turns later: what is still waiting there would be lost. */
+    const int vehicle = psx_mod_read_word(hog + HOG_STATE) == HOG_STATE_VEHICLE;
+    const int scale = vehicle ? 2 : 4;
+    const uint32_t mount = psx_mod_read_word(hog + HOG_MOUNT);
+    const int waiting = vehicle && (psx_mod_read_half(mount + VEHICLE_FLAGS) & VEHICLE_TURNING);
+    const int turn = waiting ? 0 : take_step(&s_aim_yaw), lift = take_step(&s_aim_pitch);
+    const uint32_t back = cpu->gpr[31];
+    if (turn)
+        (void)psx_mod_call_guest(cpu, FN_TURN, back, hog, (uint32_t)(turn * scale), 0, 0);
+    if (lift)
+        (void)psx_mod_call_guest(cpu, FN_PITCH, back, hog, (uint32_t)lift, 0, 0);
+}
+
 static void hook_player(CPUState* cpu, uint32_t address) {
     (void)address;
     if (psx_mod_read_word(FN_PLAYER) != PLAYER_WORD) return;
-    walk(cpu->gpr[4]);
+    const uint32_t battle = cpu->gpr[4];
+    aim_mounted(cpu, battle);
+    walk(battle);
 }
 
 /* A loaded state is another moment: look behind the hog again. */
@@ -595,6 +703,7 @@ static void forget_view(void) {
     s_camera = 0;
     s_net_mx = s_net_my = 0.0f;
     s_aim_yaw = s_aim_pitch = 0.0f;
+    s_gunner = 0;
     s_clock = 0;
     s_clock_ms = s_last_view_ms = 0;
 }
@@ -631,24 +740,6 @@ static void put_half(uint8_t* at, float value) {
     at[0] = (uint8_t)v;
     at[1] = (uint8_t)(v >> 8);
 }
-
-#ifndef PSX_NO_DEBUG_TOOLS
-/* HM_TEST_LOOK=<file> "mx my rx ry lx ly": mouse counts per tick, sticks
- * -32767..32767, as if this player moved them (tools/netztest.py). */
-static void test_look(float* mx, float* my, int stick[4]) {
-    const char* path = getenv("HM_TEST_LOOK");
-    FILE* f = path ? fopen(path, "r") : NULL;
-    if (!f) return;
-    float x, y;
-    int v[4];
-    if (fscanf(f, "%f %f %d %d %d %d", &x, &y, &v[0], &v[1], &v[2], &v[3]) == 6) {
-        *mx = x;
-        *my = y;
-        memcpy(stick, v, sizeof v);
-    }
-    fclose(f);
-}
-#endif
 
 /* This participant's input for one tick. Everything read here is the host's. */
 static void net_sample(uint8_t* out) {
