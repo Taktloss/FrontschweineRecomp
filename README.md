@@ -10,7 +10,7 @@ rekompiliert. Kein Emulator, kein BIOS nötig.
 ## Was dazukommt
 
 - Eigenes Startmenü und Menü im Spiel (F10, am Gamepad Select + linker Stick), für Maus, Tastatur und Gamepad
-- Modernes Laufen aus Sicht der Kamera (abschaltbar), freie Kamera, Zielen mit Maus oder rechtem Stick
+- Modernes Laufen aus Sicht der Kamera (abschaltbar), freie Kamera, Zielen mit Maus oder rechtem Stick (auch in Panzern und Geschützen)
 - Tastatur und Maus (WASD), frei belegbar, mit gezeichneter Übersicht der Steuerung
 - Breitbild 16:9 und 21:9, höhere Auflösung, HD-Texturen, Original/Verbessert per F3
 - Fortsetzen, Intros überspringen, Cheats, bis zu 4 Gamepads

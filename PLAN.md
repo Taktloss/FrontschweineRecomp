@@ -25,7 +25,7 @@ deutsche Disc SLES-02767. Die Werte dafür stammen aus [Nero2611/FrontschweineRe
 7. [~] Cheats und Online sind drin (siehe unten). Offen: mehr Controller (prüfen, was das Spiel hergibt), Online zwischen zwei Rechnern
 8. [~] Moderne Steuerung: freie Kamera (rechter Stick, Maus), Laufen aus Sicht der Kamera (siehe unten), die Übersicht
        der Steuerung im Menü und Tastatur+Maus-Belegung sind drin.
-       Empfindlichkeit und Umkehren stehen im Menü. Zielen mit Maus und rechtem Stick ist drin. Offen: Gyro, Zielen in Fahrzeugen, Test mit echtem Pad
+       Empfindlichkeit und Umkehren stehen im Menü. Zielen mit Maus und rechtem Stick ist drin. Auch in Panzern und Geschützen. Offen: Gyro, Lenkrakete, Test mit echtem Pad
 9. [~] GitHub und Einrichtungs-AppImage für Linux/Steam Deck sind drin (siehe unten). Offen: Mods, Windows, Test auf dem Deck
 10. [ ] Karten-Editor (Skill `level-editor`; `Maps/` hat je Karte mehrere Dateien: PMG-Familie, POM, PTM, MTM, MMM, GEN)
 
@@ -92,7 +92,25 @@ steuern mit `tools/spiel.py`. Die Karte „Krabbeldecke“ ist mit Absicht knall
 - Die Mission wird nur beim Umstellen im laufenden Spiel gesetzt, und erst zwischen zwei Schlachten.
 - Zielen schreibt Drehung und Neigung direkt, solange ein Mensch eine Waffe hält. Geprüft: Gewehr mit Zielfernrohr
   trifft, der Raketenwerfer fliegt in die gezielte Richtung.
-- Ungeprüft: Fahrzeuge und Geschütze (dort bleibt die Maus freie Kamera), Ertrinken mit „unverwundbar“.
+- Ungeprüft: Ertrinken mit „unverwundbar“.
+
+## Zielen in Fahrzeugen und Geschützen
+
+- Schwein: `+0x26C` 3 = im Fahrzeug, 4 = im Geschütz/Unterstand, `+0xC4` Zeiger auf das Objekt.
+- Fahrzeug (vtable `0x80082838`): Art `+0xD4` (1 und 3 mit Kanone, 3 = Panzer, 4 = Transporter ohne), Rohrneigung
+  `+0x158` (0..0x400), wartende Drehung: `+0xF0` Bits 4/8, Wert `+0x11C/+0x120`.
+- Geschütz (vtable `0x800F7540`): Art `+0x104` (0 = Geschütz, Neigung 0..0x200; 3 = MG-Stand, ±0x200; 4 = Unterstand),
+  Neigung `+0x112`. Art 2 lässt sich auch im Original nicht drehen.
+- `0x800A5994(Schwein, Schritt)` dreht (Fahrzeug nimmt die Hälfte und erst beim nächsten Fahrzeug-Takt, Geschütz ein
+  Viertel sofort), `0x800A5204` neigt. Beide ruft die Mod aus der Steuerung (`0x800D1A68`) auf.
+- Neigen geht erst, wenn im Waffenmenü (Kreis) die Waffe des Fahrzeugs gewählt ist, wie im Original.
+- In Fahrzeugen mit Kanone und drehbaren Geschützen zielen Maus und rechter Stick, sonst bleiben sie freie Kamera.
+- Geprüft (offline, Testeingabe statt echter Maus): Panzer und Geschütz drehen und neigen, MG-Stand dreht, Schuss
+  aus dem Geschütz. Ungeprüft: Neigung MG-Stand, Fahrzeugart 1, online, echte Maus/Stick im Fenster.
+- Nicht gemacht: Lenkrakete, Luftschlag, Fallschirm.
+- Testweg: Kartenname vor „Trainieren? Ja“ umbiegen (Zeiger `0x80028078` auf z. B. `0x800100e8` = OASIS mit Panzern,
+  `0x800100e0` = GUNS mit Geschützen, `0x8001014c` = SNAKE mit MG-Stand), Schwein neben das Objekt setzen
+  (`*(Schwein+0x14)`), Dreieck. `HM_TEST_LOOK` wirkt im Debug-Build auch ohne Netz.
 
 ## Laufen und Übersicht (`camera_look.c`, `menu/hm_diagram.inc`)
 

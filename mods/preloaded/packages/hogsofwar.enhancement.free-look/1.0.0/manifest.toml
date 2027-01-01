@@ -13,7 +13,7 @@ game_id = "SLES-02767"
 [[feature]]
 id = "free-look"
 name = "Freie Kamera"
-description = "Rechter Stick oder Maus drehen und neigen die Kamera. Mit einer Waffe in der Hand zielen sie direkt. Beim klassischen Laufen schwenkt die Kamera hinter das Schwein zurück, sobald du läufst oder feuerst; beim modernen bleibt sie, wo du hinschaust. Escape gibt den Mauszeiger frei, ein Klick fängt ihn wieder."
+description = "Rechter Stick oder Maus drehen und neigen die Kamera. Mit einer Waffe in der Hand, im Panzer und im Geschütz zielen sie direkt. Beim klassischen Laufen schwenkt die Kamera hinter das Schwein zurück, sobald du läufst oder feuerst; beim modernen bleibt sie, wo du hinschaust. Escape gibt den Mauszeiger frei, ein Klick fängt ihn wieder."
 group = "Steuerung"
 default_enabled = true
 
