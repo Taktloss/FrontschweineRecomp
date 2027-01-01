@@ -65,6 +65,8 @@ int saved_volume() {
 void save_volume(int percent) { keep("volume", std::to_string(percent)); }
 bool saved_original() { return saved("look") == "original"; }
 void save_original(bool original) { keep("look", original ? "original" : "enhanced"); }
+bool saved_soft_shadows() { return saved("shadows") == "soft"; }
+void save_soft_shadows(bool on) { keep("shadows", on ? "soft" : "game"); }
 
 void put_environment(const char *name, const char *value) {
 #ifdef _WIN32

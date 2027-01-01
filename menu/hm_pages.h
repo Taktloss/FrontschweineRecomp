@@ -44,6 +44,8 @@ public:
 
     virtual bool original() const { return false; }              /* the look of the console instead of the improvements */
     virtual void set_original(bool) {}
+    virtual bool soft_shadows() const { return false; }         /* smooth discs instead of the game's shadow tile */
+    virtual void set_soft_shadows(bool) {}
 
     virtual std::string folder() const { return ""; }            /* of the program, with the ini files; ends in a slash */
     virtual std::string pad_guid() const { return ""; }          /* of the gamepad in use */

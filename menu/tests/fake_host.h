@@ -103,6 +103,9 @@ public:
     void set_precision(bool on) override { precision = on; }
     bool original() const override { return plain; }
     void set_original(bool on) override { plain = on; }
+    bool shadows = false;
+    bool soft_shadows() const override { return shadows; }
+    void set_soft_shadows(bool on) override { shadows = on; }
     std::string folder() const override { return dir; }
     void bindings_changed() override { reloads++; }
     std::vector<hm::PadInfo> pads() const override { return plugged; }

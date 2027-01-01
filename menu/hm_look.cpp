@@ -2,6 +2,7 @@
 
 #include "cpu_state.h"
 #include "gpu.h"
+#include "gpu_gl_renderer.h"
 #include "gpu_hd_textures.h"
 #include "mod_plugins.h"
 
@@ -21,6 +22,9 @@ const struct { const char *feature, *option, *plain; } kLive[8] = {
     {"crt-filter", "screen_model", "raw"},
     {"crt-filter", "scanlines", "off"},
 };
+
+/* The tile under a pig (SLES-02767): 32 x 32, subtracted, modulated with 0x30. */
+const GpuBlobShadow kShadow = {0x5d, 784, 234, 168, 96, 32, 0x30, 68};
 
 std::string package(const char *feature) { return std::string("psx.enhancement.") + feature; }
 
@@ -48,6 +52,7 @@ void Look::leave_improvements() {
 }
 
 void Look::restore() {
+    gl_renderer_set_blob_shadow(nullptr);
     if (narrow_) show_aspect(aspect_);
     narrow_ = false;
     if (!plain_) return;
@@ -60,7 +65,8 @@ void Look::restore() {
             psx_mod_set_option_live(package(kLive[i].feature).c_str(), kLive[i].feature, kLive[i].option, values_[i]);
 }
 
-void Look::tick(bool original, bool online, const std::string &aspect) {
+void Look::tick(bool original, bool shadows, bool online, const std::string &aspect) {
+    gl_renderer_set_blob_shadow(shadows && !original ? &kShadow : nullptr);
     if (original && !plain_) leave_improvements();
     if (!original && plain_) restore();
     aspect_ = aspect;

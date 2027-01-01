@@ -34,6 +34,7 @@ using namespace hm;
 Look g_look;
 bool g_original;              /* what the player wants to see; the picture follows with is_open() */
 std::string g_aspect;         /* chosen shape of the picture */
+bool g_shadows;               /* soft ones wanted */
 Input g_input;
 
 void switch_look(bool original) {
@@ -130,6 +131,8 @@ public:
 
     bool original() const override { return g_original; }
     void set_original(bool on) override { switch_look(on); }
+    bool soft_shadows() const override { return g_shadows; }
+    void set_soft_shadows(bool on) override { save_soft_shadows(g_shadows = on); }
 
     std::string folder() const override { return program_folder(); }
     std::string pad_guid() const override {
@@ -252,6 +255,7 @@ int attach(void *, void *window, void *, const PsxMenuHost *host) {
     first = false;
     std::signal(SIGTERM, told_to_end);
     g_original = saved_original();
+    g_shadows = saved_soft_shadows();
     g_aspect.clear();
     const char *load = std::getenv("PSX_LOAD_SLOT");      /* not SDL_getenv: it remembers what was set at the start */
     g_going_on = load && !std::strcmp(load, "auto");
@@ -325,7 +329,7 @@ int is_open(void *) {
             if (g_host->launcher_game_info) g_host->launcher_game_info(&info);
             g_aspect = chosen_aspect(info.mods);
         }
-        g_look.tick(g_original, g_host->netplay_active() != 0, g_aspect);
+        g_look.tick(g_original, g_shadows, g_host->netplay_active() != 0, g_aspect);
     }
     if (!g_menu && g_host && g_going_on) wait_after_going_on();
     if (!g_menu) return g_host && g_held.waiting();

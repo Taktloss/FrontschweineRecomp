@@ -20,7 +20,7 @@ deutsche Disc SLES-02767. Die Werte dafür stammen aus [Nero2611/FrontschweineRe
        (Merge `d9eb38e4`).
 4. [x] Startmenü und Menü im Spiel: eigenes Menü in `menu/` (siehe unten)
 5. [ ] Grafik (interne Auflösung ab Werk 4x; HD-Texturen als Mod vorhanden, noch ungetestet; Zwischenbilder brauchen
-       `render_thread` und `offer_frame_generation`; Umgebungsverdeckung fehlt im Framework)
+       `render_thread` und `offer_frame_generation`; weiche Schatten sind drin, Umgebungsverdeckung fehlt im Framework)
 6. [x] Belegung, Tastenhinweise je Gerät, Fortsetzen, Intros überspringen
 7. [~] Cheats und Online sind drin (siehe unten). Offen: mehr Controller (prüfen, was das Spiel hergibt), Online zwischen zwei Rechnern
 8. [~] Moderne Steuerung: freie Kamera (rechter Stick, Maus), Laufen aus Sicht der Kamera (siehe unten), die Übersicht
@@ -160,8 +160,24 @@ seines eigenen; Belegung, Totzonen und Vibration bleiben. Dazu öffnet Back+L3 d
 - Direktstart per Befehlszeile (`NETZ_DIREKT=1`) zeigt beim Boot eine einzelne Abweichung bei Tick 586, auch ohne die
   Änderungen von 0.5.0; über den Raum nicht. Ursache offen.
 
+## Weiche Schatten
+
+Seite Bild → „Weiche Schatten“ (`shadows=soft` in `menu.ini`), ab Werk aus, wirkt sofort, bei „Original“ (F3) aus.
+
+- Das Spiel zeichnet Schatten nur unter Schweinen: 32×32-Kachel bei Seite `0x5d` (168,96), Palette (784,234),
+  GP0 `0x2E`, abziehend (Art 2), Farbe `0x303030`; an Geländekanten in mehrere Vierecke geteilt. Bäume haben keine.
+- Der GL-Zeichner erkennt die Kachel (`gl_renderer_set_blob_shadow`, Werte in `menu/hm_look.cpp`) und zeichnet statt
+  der Texel eine runde, weich auslaufende Scheibe. Größe wie im Original. Nur Bild, der Gast merkt nichts.
+- Gesehen: Trainingsmission (Schnee und Gras), Demo-Schlachten (gleiche Kachel). Grafikzeit 0,14 ms mit und ohne.
+- Ungeprüft: Umschalten im laufenden Spiel mit F3/Menü (nur Neustart und Menütests), Fahrzeuge, Wasser,
+  Zwischenbilder, Breitbild 21:9, Steam Deck, Windows.
+- Nicht gebaut: Schatten unter Bäumen und Kisten, Umgebungsverdeckung (bräuchte Haken ins Spiel bzw. Tiefe).
+
 ## Zwischenbilder
 
 Seite Bild → „Zwischenbilder (Versuch)“, Vorgabe aus, gilt ab Neustart (`render_thread` + `frame_generation`).
 **Nie im Spiel gelaufen oder gemessen.** Offen: HUD, Namensschilder (Sprites werden nicht interpoliert),
 Karte, Kameraschnitte, freie Kamera, Mauszielen, Bildabstände, Kosten.
+
+`runtime/src/gpu_gl_renderer.c`: `gl_renderer_set_blob_shadow` (allgemein: eine abziehende Schattenkachel als weiche
+Scheibe zeichnen).

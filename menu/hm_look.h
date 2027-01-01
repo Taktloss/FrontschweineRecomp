@@ -10,7 +10,7 @@ namespace hm {
 class Look {
 public:
     /* once a picture; aspect: the shape of the picture the player has chosen */
-    void tick(bool original, bool online, const std::string &aspect);
+    void tick(bool original, bool shadows, bool online, const std::string &aspect);
     void restore();                          /* before the picture goes away */
 
 private:

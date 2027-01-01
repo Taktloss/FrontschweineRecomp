@@ -49,6 +49,8 @@ int main() {
     CHECK(!host.find("hd-textures")->on && host.hd == 0);
     turn(m, "filter");
     SAME(host.option("image-filtering", "texture_filtering"), "bilinear");
+    turn(m, "shadows");
+    CHECK(host.shadows && find(m, "shadows").on);
     turn(m, "precision");
     SAME(host.option("pgxp", "geometry"), "false");
     SAME(host.option("pgxp", "perspective"), "false");
@@ -69,6 +71,7 @@ int main() {
     SAME(host.sets[Set::Vsync], 1);
     turn(m, "look");
     CHECK(host.plain && !find(m, "resolution").enabled && find(m, "set:0").enabled);
+    CHECK(host.shadows && !find(m, "shadows").enabled);   /* stays set, and waits */
     turn(m, "look");
     CHECK(!host.plain && find(m, "resolution").enabled);
 

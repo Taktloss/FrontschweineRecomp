@@ -629,6 +629,16 @@ int gl_renderer_batch_sites(int kind, int *lines, uint64_t *counts, int cap);
  * image is the same either way; only the number of draws changes. Safe to
  * call before GL context creation. */
 void gl_renderer_set_texture_window_batching(int on);
+
+/* The tile a game draws its round shadows with: subtractive, square, one
+ * modulation value. NULL draws the game's own texels again. */
+typedef struct {
+    uint16_t texpage, clut_x, clut_y;
+    int u, v, size;          /* the tile inside the page */
+    int modulation;          /* grey the game modulates it with */
+    int strength;            /* what the centre takes away, 0..255 */
+} GpuBlobShadow;
+void gl_renderer_set_blob_shadow(const GpuBlobShadow *shadow);
 int  gl_renderer_get_texture_window_batching(void);
 
 /* Render thread ([video] render_thread, docs/RENDER_THREAD.md). Opt-in, off

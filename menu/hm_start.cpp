@@ -164,6 +164,8 @@ public:
 
     bool original() const override { return original_; }
     void set_original(bool on) override { save_original(original_ = on); }
+    bool soft_shadows() const override { return saved_soft_shadows(); }
+    void set_soft_shadows(bool on) override { save_soft_shadows(on); }
     void language_changed() override { save_language(); }
 
     std::string folder() const override { return program_folder(); }

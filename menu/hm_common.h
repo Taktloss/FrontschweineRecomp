@@ -19,13 +19,15 @@ struct ImGuiContext;
 namespace hm {
 
 std::string program_folder();           /* ends in a slash */
-/* Language, volume and look live in menu.ini beside the program: the runtime forgets the last two. */
+/* Language, volume, look and shadows live in menu.ini beside the program: the runtime forgets the last two. */
 void load_language();
 void save_language();
 int saved_volume();                     /* -1: none saved */
 void save_volume(int percent);
 bool saved_original();
 void save_original(bool original);
+bool saved_soft_shadows();
+void save_soft_shadows(bool on);
 void put_environment(const char *name, const char *value);     /* null: take it away */
 /* What the game that starts next loads: the automatic save, or nothing. */
 void go_on_where_left(bool yes);

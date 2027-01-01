@@ -2220,6 +2220,7 @@ static const char *TEX_VS =
     "flat out ivec2 v_tpage; flat out ivec2 v_clut; flat out int v_depth;\n"
     "flat out int v_raw; flat out ivec4 v_limits; flat out int v_semi;\n"
     "flat out int v_dith;\n"
+    "flat out int v_soft;\n"
     "flat out int v_twin;\n"
     "flat out vec4 v_hd_source; flat out int v_hd_mode;\n"
     "flat out int v_filter;\n"
@@ -2232,7 +2233,8 @@ static const char *TEX_VS =
     "  v_tpage = ivec2(a_tpage + 0.5); v_clut = ivec2(a_clut + 0.5);\n"
     "  v_depth = int(a_depth + 0.5); v_raw = int(a_raw + 0.5);\n"
     "  v_semi = int(a_semi + 0.5);\n"
-    "  v_dith = v_semi >> 3; v_semi &= 7;   /* +8: dither-eligible primitive */\n"
+    "  v_soft = v_semi >> 4;                /* +16: soft blob shadow */\n"
+    "  v_dith = (v_semi >> 3) & 1; v_semi &= 7;   /* +8: dither-eligible primitive */\n"
     "  v_twin = int(a_twin + 0.5);\n"
     "  v_filter = int(a_filter + 0.5);\n"
     "  v_hd_source=a_hd_source; v_hd_mode=int(a_hd_mode+0.5);\n"
@@ -2278,6 +2280,7 @@ static const char *TEX_FS =
     "flat in int v_semi;      /* GP0 command has semi-transparency enabled */\n"
     "flat in int v_dith;      /* dither-eligible (modulated polygon, E1 bit 9) */\n"
     "flat in int v_twin;      /* texture window, GP0(E2h) bits 0..19 */\n"
+    "flat in int v_soft;      /* blob shadow: v_tpage centre, v_clut radius, strength/255 */\n"
     "flat in int v_filter;    /* sampling mode belongs to this primitive */\n"
     "flat in vec4 v_hd_source; flat in int v_hd_mode;\n"
     "uniform sampler2D u_hd_texture;\n"
@@ -2478,7 +2481,12 @@ static const char *TEX_FS =
     "  vec2 uv = (v_persp != 0) ? v_uv_p : v_uv;\n"
     "  vec2 dx=dFdx(uv), dy=dFdy(uv);\n"
     "  vec2 uv0=uv, dx0=dx, dy0=dy;   /* the PS1 sample point (texture_lod) */\n"
-    "  if (v_hd_mode == 5) {\n"
+    "  if (v_soft != 0) {\n"
+    "    float d = length(uv - vec2(v_tpage)) / float(v_clut.x);\n"
+    "    float a = 1.0 - smoothstep(0.55, 1.0, d);\n"
+    "    if (a <= 0.0) discard;\n"
+    "    rgb = vec3(a * float(v_clut.y) / 255.0); stp = 1;\n"
+    "  } else if (v_hd_mode == 5) {\n"
     "    /* Indexed replacement: red = CLUT index (alpha 0 = transparent),\n"
     "     * resolved through this draw's live CLUT. Index channels cannot be\n"
     "     * filtered, so a footprint over several replacement texels takes up\n"
@@ -2563,7 +2571,7 @@ static const char *TEX_FS =
     "                + float((c01 >> 15) & 1) * w01 + float((c11 >> 15) & 1) * w11) / opac;\n"
     "    stp = stpf >= 0.5 ? 1 : 0;\n"
     "  }\n"
-    "  if ((v_filter & 16) != 0 && v_hd_mode == 0) rgb = lod_sample(uv0, dx0, dy0, stp, rgb);\n"
+    "  if ((v_filter & 16) != 0 && v_hd_mode == 0 && v_soft == 0) rgb = lod_sample(uv0, dx0, dy0, stp, rgb);\n"
     "  if (u_bcls != 0) {   /* 3D, or additive (modes 1 and 3) semi texels */\n"
     "    if (u_bcls == 1 && !(v_b3d > 0.999 || ((v_semi == 2 || v_semi == 4) && stp == 1))) discard;\n"
     "    if (u_bcls == 2 && v_semi != 0 && stp == 1) discard;   /* see-through: keeps what is under */\n"
@@ -2571,8 +2579,8 @@ static const char *TEX_FS =
     "  }\n"
     "  if (u_semipass == 1 && stp == 1) discard;\n"
     "  if (u_semipass == 2 && stp == 0) discard;\n"
-    "  if (v_raw == 0) rgb = clamp(rgb * (v_cp != 0 ? v_col_p : v_col.rgb) * 2.0, 0.0, 1.0);\n"
-    "  rgb = psx_dither(rgb, v_npos, v_dith);\n"
+    "  if (v_raw == 0 && v_soft == 0) rgb = clamp(rgb * (v_cp != 0 ? v_col_p : v_col.rgb) * 2.0, 0.0, 1.0);\n"
+    "  if (v_soft == 0) rgb = psx_dither(rgb, v_npos, v_dith);\n"
     "  float dst_factor = 0.0;\n"
     "  if (u_semimode == 4 && v_semi != 0 && stp != 0) {\n"
     "    dst_factor = v_semi == 1 ? 0.5 : 1.0;\n"
@@ -5480,6 +5488,29 @@ static int tb_overlaps(const int *xs, const int *ys) {
  * stencil (mask) write value is constant within each pass; the semi pass is
  * also where PS1 blending applies. lim = uv sampling bounds (see
  * tri_uv_limits); NULL computes them from the vertices. */
+/* Soft blob shadow: a game that draws its shadows as one subtractive tile can
+ * name that tile; its triangles are then drawn as a smooth round falloff instead
+ * of the texels. Picture only, the guest sees nothing of it. */
+static GpuBlobShadow s_blob;
+static int s_blob_on;
+
+void gl_renderer_set_blob_shadow(const GpuBlobShadow *shadow) {
+    if (shadow) s_blob = *shadow;
+    s_blob_on = shadow != NULL;
+}
+
+static int blob_shadow_tile(const int *us, const int *vs, const float *col, uint16_t texpage,
+                            uint16_t clut_x, uint16_t clut_y, int rawtex, int semi) {
+    if (!s_blob_on || semi != 2 || rawtex || (texpage & 0x19F) != (s_blob.texpage & 0x19F) ||
+        clut_x != s_blob.clut_x || clut_y != s_blob.clut_y) return 0;
+    for (int i = 0; i < 3; i++) {
+        if ((int)(col[i * 3] * 255.0f + 0.5f) != s_blob.modulation) return 0;
+        if (us[i] < s_blob.u || us[i] > s_blob.u + s_blob.size) return 0;
+        if (vs[i] < s_blob.v || vs[i] > s_blob.v + s_blob.size) return 0;
+    }
+    return 1;
+}
+
 static void gpu_textured_triangle(const int *xs, const int *ys,
                                   const int *us, const int *vs,
                                   const float *col, uint16_t texpage,
@@ -5496,9 +5527,12 @@ static void gpu_textured_triangle(const int *xs, const int *ys,
     const int filter = s_selected_bank_tex ? 0 :
         ((s_tex_filter==2 && untracked ? 0 : s_tex_filter) |
          (s_tex_lod && !untracked ? 16 : 0));
-    int lim_buf[4];
+    const int soft = blob_shadow_tile(us, vs, col, texpage, clut_x, clut_y, rawtex, semi);
+    int lim_buf[4] = {0, 0, 0, 0};
     int uv_buf[6];
-    if (!lim) {
+    if (soft) {
+        lim = lim_buf;
+    } else if (!lim) {
         /* World polygons keep authored UVs and inclusive atlas bounds.
          * Affine primitives keep the PS1 center-sampling compensation (rects
          * arrive with their own precomputed bounds and compensated UVs). */
@@ -5520,7 +5554,7 @@ static void gpu_textured_triangle(const int *xs, const int *ys,
         flush_pack_if_sampling(-1, 0, depth, clut_x, clut_y);
     GpuHdTextureImage hd = {0};
     GLuint hd_tex = 0;
-    if (s_hd_native_authority && !s_selected_bank_tex) {
+    if (s_hd_native_authority && !s_selected_bank_tex && !soft) {
         uint32_t window = (uint32_t)(s_tw_mask_x | (s_tw_mask_y << 5) |
                                     (s_tw_off_x << 10) | (s_tw_off_y << 15));
         if (gpu_hd_textures_acquire_gl_draw(texpage, clut_x, clut_y, lim, window,
@@ -5617,13 +5651,21 @@ static void gpu_textured_triangle(const int *xs, const int *ys,
             vp[14] = (float)lim[0];  vp[15] = (float)lim[1];        /* a_limits */
             vp[16] = (float)lim[2];  vp[17] = (float)lim[3];
             vp[18] = (semi >= 0 ? (float)(semi + 1) : 0.0f)          /* a_semi code */
-                   + (dither_tex ? 8.0f : 0.0f);                     /* + dither-eligible */
+                   + (dither_tex ? 8.0f : 0.0f)                      /* + dither-eligible */
+                   + (soft ? 16.0f : 0.0f);                          /* + soft blob shadow */
             vp[19] = s_pq_valid ? s_pq[i] : 0.0f;                   /* a_q; 0 = affine */
             vp[20] = twin;                                          /* a_twin   */
             vp[21] = (float)hd.origin_u; vp[22] = (float)hd.origin_v;
             vp[23] = (float)hd.source_width; vp[24] = (float)hd.source_height;
             vp[25] = (float)hd.alpha_mode;
             vp[26] = (float)filter; /* per-primitive filter */
+            if (soft) {   /* samples nothing: these carry the disc instead */
+                vp[8]  = (float)(s_blob.u + s_blob.size / 2);
+                vp[9]  = (float)(s_blob.v + s_blob.size / 2);
+                vp[10] = (float)(s_blob.size / 2);
+                vp[11] = (float)s_blob.strength;
+                vp[26] = 0.0f;
+            }
         }
         if (pgxp_tri_is_3d()) {
             float *t0 = &s_tb[s_tb_n * TEXV];

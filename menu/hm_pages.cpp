@@ -273,6 +273,9 @@ void Pages::picture(Screen &s) {
     if (!s.rows.empty() && s.rows.back().id == "set:" + std::to_string((int)Set::Smooth)) s.rows.back().restart = true;
     add_pick(s, "hd");
     add_pick(s, "filter");
+    Row shadows = row("shadows", Text::SoftShadows, Kind::Switch, T(Text::SoftShadowsHelp));
+    shadows.on = host_.soft_shadows();
+    s.rows.push_back(shadows);
     if (find("pgxp")) {
         Row r = row("precision", Text::Precision, Kind::Switch, T(Text::PrecisionHelp));
         r.on = precision_now();
@@ -720,6 +723,8 @@ void Pages::change(Menu &, const std::string &, const std::string &id, int dir) 
         if (next != "4:3") set_mod(*f, "aspect", next);
         if ((next != "4:3") != enabled(*f)) set_mod(*f, nullptr, next != "4:3" ? "true" : "false");
         host_.set_aspect(next);
+    } else if (id == "shadows") {
+        host_.set_soft_shadows(!host_.soft_shadows());
     } else if (id == "precision") {
         const Feature *f = find("pgxp");
         if (!f) return;
