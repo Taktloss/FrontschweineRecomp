@@ -21,11 +21,10 @@ endif()
 # Scaffold prompts / flags fill these. Without recomp-ui, PSX_RECOMP_UI is OFF.
 # Setup-host CI requires WIZARD_CMAKE_BLOCK / ENABLE_SETUP_WIZARD (FORCE_SETUP_HOST
 # alone does not open first-run / Generate & rebuild).
-# recomp-ui submodule present (PSX_RECOMP_UI defaults ON).
-# Full netplay UI — enable after adding recomp-ui + testing:
-# if(EXISTS "${PSXRECOMP_ROOT}/lib/recomp-net/CMakeLists.txt")
-#     set(PSX_NETPLAY ON CACHE BOOL "…" FORCE)
-# endif()
+# Online play: recomp-net's delay sync over UDP, our own room and menu (menu/hm_room, hm_netgame). No lobby server
+# and no ICE, so nothing is downloaded and nothing of a third party is asked.
+set(PSX_NETPLAY ON CACHE BOOL "Online play" FORCE)
+set(RNET_ENABLE_ICE OFF CACHE BOOL "ICE needs a relay server" FORCE)
 set(PSX_SETUP_WIZARD ON CACHE BOOL
     "Advertise first-run setup wizard + Generate & rebuild in recomp-ui" FORCE)
 include("${PSXRECOMP_ROOT}/runtime/runtime.cmake")
@@ -47,7 +46,8 @@ psxrecomp_add_game_runtime(psx-runtime
     ENABLE_SETUP_WIZARD
     WINDOW_TITLE "Frontschweine Recompiled"
     DEFAULT_GAME_CONFIG_PATH "game.toml"
-    MAX_PLAYERS 2
+    # Seats of an online game; the game itself keeps its two ports (game.toml players = 2).
+    MAX_PLAYERS 4
     APP_ICON "${CMAKE_CURRENT_SOURCE_DIR}/assets/psxrecomp.ico"
     # Battle modules the game decompresses at runtime, compiled
     # ahead of time from the player's disc by `generate` (aot/overlays.json).
@@ -97,7 +97,7 @@ if(PSX_RECOMP_UI)
             -P "${CMAKE_CURRENT_SOURCE_DIR}/menu/version.cmake"
         VERBATIM)
     set(PSX_MENU_SOURCES "")
-    foreach(_hm_part core ini binds text pages pads padrun testpads draw common look game start)
+    foreach(_hm_part core ini binds text pages pads padrun testpads room netgame draw common look game start)
         list(APPEND PSX_MENU_SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/menu/hm_${_hm_part}.cpp")
     endforeach()
     foreach(_hm_target psx-runtime psx-runtime-pgxp)

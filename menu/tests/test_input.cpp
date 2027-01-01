@@ -57,6 +57,7 @@ int main() {
 
     send(key(SDLK_DOWN)); SAME(at(), 3);
     send(key(SDLK_W)); SAME(at(), 2);
+    send(key(SDLK_DOWN));
     send(key(SDLK_RETURN)); SAME(m.screen().id, "settings");
     send(button(1, SDL_GAMEPAD_BUTTON_EAST, true)); SAME(m.screen().id, "start");
 

@@ -1,6 +1,8 @@
 /* Every page in both languages and at three sizes, drawn without a window or a graphics card. Fails when one of the
  * menu's own texts does not fit. bilder <folder> writes the pictures (PPM), without a folder it only checks. */
 #include <algorithm>
+#include <chrono>
+#include <thread>
 #include <cmath>
 #include <cstdio>
 #include <string>
@@ -75,7 +77,8 @@ int main(int argc, char **argv) {
         {"vorschau", false, "preview", "", 0}, {"vorschau_waffe", false, "preview", "", 0, false, false, true},
         {"imspiel_vorschau", true, "preview", "", 0},
         {"spieler", false, "players", "", 2}, {"imspiel_spieler", true, "players", "", 0},
-        {"disc", false, "files", "", 0}, {"imspiel", true, "", "", 3, false, true}, {"imspiel_bild", true, "settings", "picture", 2}};
+        {"online", false, "online", "", 0}, {"beitreten", false, "join", "", 1}, {"hosten", false, "host", "", 2},
+        {"online_start", false, "", "", 2}, {"disc", false, "files", "", 0}, {"imspiel", true, "", "", 3, false, true}, {"imspiel_bild", true, "settings", "picture", 2}};
     int bad = 0;
     for (const auto &size : sizes) {
         ImGui::CreateContext();
@@ -94,6 +97,16 @@ int main(int argc, char **argv) {
                                 {3, "b", "Sony Interactive Entertainment DualSense Wireless Controller"}};
                 Pages source(host);
                 Menu menu(source, "start");
+                Room guest;
+                if (std::string(p.screen) == "host") {      /* with a guest in the room */
+                    host.rm.host(47790, "1", "nobara-pc");
+                    guest.join("127.0.0.1:47790", "1", "steamdeck");
+                    for (int i = 0; i < 200 && host.rm.members().size() < 2; i++) {
+                        host.rm.tick(1000 + i * 20);
+                        guest.tick(1000 + i * 20);
+                        std::this_thread::sleep_for(std::chrono::microseconds(200));
+                    }
+                }
                 if (*p.screen) {
                     menu.open(p.screen, p.tab);
                     if (std::string(p.screen) != "preview") menu.key(Key::Right, Device::Keyboard);   /* there it would switch the view */

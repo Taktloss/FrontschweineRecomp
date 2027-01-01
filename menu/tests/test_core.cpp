@@ -20,6 +20,8 @@ int main() {
         m.key(Key::Down, Device::Keyboard);
         m.key(Key::Down, Device::Keyboard);
         m.key(Key::Down, Device::Keyboard);
+        SAME(row_at(m), "online");
+        m.key(Key::Down, Device::Keyboard);
         m.key(Key::Accept, Device::Keyboard);
         SAME(m.screen().id, "settings");
         CHECK(m.cursor().zone == Zone::Tabs);

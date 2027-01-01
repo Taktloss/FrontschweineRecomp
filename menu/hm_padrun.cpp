@@ -4,13 +4,12 @@
 #include <algorithm>
 #include <map>
 
-#include "cpu_state.h"
 #include "hm_common.h"
+#include "hm_netgame.h"
 #include "hm_pads.h"
 #include "mod_plugins.h"
 
 extern "C" {
-#include "../mods/plugins/battle.h"
 void mod_register_frame_hook(void (*hook)(void));
 }
 
@@ -23,22 +22,6 @@ std::vector<uint32_t> g_route;
 hm::PadSettings g_settings;
 Uint64 g_read;
 
-/* How many teams of players fight, and which of them is at turn. */
-void turn_now(int *humans, int *turn) {
-    *humans = 0;
-    *turn = -1;
-    if (psx_mod_read_word(0x8002AA50u) != 0x80042768u) return;      /* as game.toml knows a battle */
-    const uint32_t hog = turn_hog();
-    const uint32_t entry = hog ? psx_mod_read_word(hog + HOG_ENTRY) : 0u;
-    const int team = entry >= TEAMS && entry < TEAMS + 4u * TEAM_SIZE ? (int)((entry - TEAMS) / TEAM_SIZE) : -1;
-    for (int t = 0; t < 4; t++) {
-        const uint32_t at = TEAMS + (uint32_t)t * TEAM_SIZE;
-        if (psx_mod_read_byte(at + TEAM_HUMAN) != 1u || !psx_mod_read_byte(at + TEAM_PIGS)) continue;
-        if (t == team) *turn = *humans;
-        ++*humans;
-    }
-}
-
 /* Once per picture of the game. */
 void tick() {
     hm::test_pads_tick();
@@ -48,7 +31,7 @@ void tick() {
         g_settings = hm::load_pad_settings(hm::program_folder() + "menu.ini");
     }
     int humans, turn;
-    turn_now(&humans, &turn);
+    hm::turn_now(&humans, &turn);
     g_route = hm::route_pads(hm::connected_pads(), g_settings, humans, turn);
     psx_mod_set_port_pads(0, g_route.data(), (int)g_route.size());
 }

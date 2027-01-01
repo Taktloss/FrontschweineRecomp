@@ -9,6 +9,7 @@
 #include "hm_binds.h"
 #include "hm_core.h"
 #include "hm_pads.h"
+#include "hm_room.h"
 #include "recomp_launcher.h"
 
 namespace hm {
@@ -55,7 +56,15 @@ public:
     virtual bool has_kept() const { return false; }              /* where the player left off is saved, and can go on */
     virtual bool choose_disc(const std::string &) { return true; } /* false: not the disc of this game */
 
-    enum class Go { Play, Continue, Resume, MainMenu, OldMenu, Quit };
+    /* Online play. No room: the page is not offered. */
+    virtual Room *room() { return nullptr; }
+    virtual std::string net_version() const { return ""; }
+    virtual std::string net_name() const { return ""; }          /* of this computer, for the list of participants */
+    virtual std::vector<std::string> addresses() const { return {}; }
+    virtual std::string clipboard() const { return ""; }
+    virtual std::string net_status() const { return ""; }        /* in a running online game */
+
+    enum class Go { Play, Continue, Resume, MainMenu, OldMenu, Quit, Online };
     virtual void go(Go) = 0;
 };
 
@@ -68,6 +77,9 @@ public:
     void leave(Menu &) override;
     void bind(const std::string &screen, const std::string &row, int slot, const std::string &input, const std::string &guid) override;
     void say(const std::string &message) { message_ = message; }
+    /* The address of the host, typed on a keyboard; "" takes the last character away. */
+    void type(const std::string &text);
+    void room_changed(Menu &);          /* after Room::tick() said so */
 
     /* Before the start: the picture features a running game can change must be part of it, else a change waits for the
      * next start. Each is switched on only so that it does nothing until the player chooses. */
@@ -95,6 +107,11 @@ private:
 
     void picture(Screen &), sound(Screen &), controls(Screen &), game(Screen &), binds(Screen &, bool pad);
     void cheats(Screen &);
+    void online(Screen &);
+    void room_rows(Screen &);
+    std::string address() const;
+    void set_address(const std::string &);
+    void connect(Menu &);
     void preview(Screen &);
     void players(Screen &);
     void player_change(const std::string &row, int dir);
@@ -105,6 +122,7 @@ private:
     std::vector<std::unique_ptr<Feature>> features_;
     std::map<std::string, std::string> posted_;   /* in the game a change is done a moment later */
     std::string message_, folder_;
+    int letter_ = 1;                              /* of the on-screen address entry */
     bool armed_ = false;                          /* the overview shows the controls with a weapon */
 };
 

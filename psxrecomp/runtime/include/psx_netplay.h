@@ -204,6 +204,14 @@ int  psx_netplay_diag_snapshot(char *arch_out, size_t arch_cap,
 
 int  psx_netplay_start(const PsxNetplayConfig *cfg);
 
+/* For a game that reads one controller which the players pass around: every
+ * tick the router names the seat whose pad drives port 1 (the others are
+ * unplugged, no multitap). seats: how many the session has. The router must
+ * answer from guest memory and from values every peer holds alike. Set it
+ * before psx_netplay_start; NULL: seat N drives port N. Delay sync only. */
+void psx_netplay_set_pad_router(int (*router)(int seats));
+int  psx_netplay_pad_routed(void);
+
 /* Host relay over ICE: take the launch's connected agents from the lobby
  * client and hold them until psx_netplay_start adopts them. Call where the
  * launch is consumed, BEFORE the lobby launch is cleared (the lobby destroys an

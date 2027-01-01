@@ -14,6 +14,7 @@ rekompiliert. Kein Emulator, kein BIOS nötig.
 - Tastatur und Maus (WASD), frei belegbar, mit gezeichneter Übersicht der Steuerung
 - Breitbild 16:9 und 21:9, höhere Auflösung, HD-Texturen, Original/Verbessert per F3
 - Fortsetzen, Intros überspringen, Cheats, bis zu 4 Gamepads
+- Online zu zweit bis zu viert, über das Netzwerk oder das Internet
 - Aus der Vorlage: Sofort-Laden, schnellere Computergegner, 60-Hz-Modus (ab Werk aus)
 - Versuchsweise: Zwischenbilder (noch nicht im Spiel erprobt)
 
@@ -33,6 +34,23 @@ sich mit `--setup` erneut. Zum Entfernen den Ordner und `~/.config/frontschweine
 
 **Steam Deck:** Das AppImage im Desktop-Modus laden und in Steam als „Steam-fremdes Spiel“ hinzufügen. Installieren geht im
 Desktop- oder im Spielmodus, nur mit dem Gamepad. Die SD-Karte findet sich unter „Laufwerk …“.
+
+## Online spielen
+
+Alle brauchen dieselbe Version und die eigene Disc.
+
+1. Einer wählt **Online → Spiel hosten**. Unten steht seine Adresse.
+2. Die anderen wählen **Online → Beitreten**, geben die Adresse ein (Tastatur, Maus oder Gamepad) und „Verbinden“.
+3. Der Gastgeber verteilt „Spieler 1 bis 4“ auf die Teilnehmer und wählt **Gemeinsam starten**.
+4. Im Spiel „Mehrere Spieler“ wählen. In Menüs und Videos steuert der Gastgeber, in der Schlacht nur, wer am Zug ist.
+
+Im selben Netzwerk reicht die Adresse. Über das Internet muss der Gastgeber im Router den **UDP-Port 7777** auf seinen Rechner
+weiterleiten (und die Firewall ihn lassen), oder alle sind in einem privaten Netz wie [Tailscale](https://tailscale.com)
+oder ZeroTier und nehmen die Adresse daraus. Es gibt keinen Vermittlungsserver, nichts geht an Dritte.
+
+Es zählt der Spielstand des Gastgebers; die Spielstände der anderen bleiben unberührt. Online läuft das Spiel wie auf der
+PlayStation: Cheats, 60 Hz, modernes Laufen, freie Kamera, Mauszielen, Breitbild, Sofort-Laden und Intros überspringen sind aus.
+Schärfe und Bildeinstellungen wählt jeder selbst.
 
 ### Befehlszeile
 

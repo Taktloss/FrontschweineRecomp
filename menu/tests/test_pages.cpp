@@ -226,6 +226,36 @@ int main() {
         p.accept(s, "files", "file:/x/right.cue");
         CHECK(h.disc_path == "/x/right.cue" && s.screen().id == "start" && h.gone.empty());
     }
+    {   /* online: the pages of the room, an address typed by keys and by the rows */
+        FakeHost h;
+        h.dir = host.dir;
+        std::remove((h.dir + "menu.ini").c_str());
+        Pages p(h);
+        Menu s(p, "start");
+        s.open("online");
+        s.open("join");
+        CHECK(!find(s, "connect").enabled);
+        turn(s, "letter");
+        s.key(Key::Accept, Device::Gamepad);
+        SAME(find(s, "address").value, "2");
+        p.type("7.0.0.1");
+        p.type("");
+        p.type("1");
+        s.refresh();
+        SAME(find(s, "address").value, "27.0.0.1");
+        s.stand("erase");
+        s.key(Key::Accept, Device::Gamepad);
+        SAME(find(s, "address").value, "27.0.0.");
+        SAME(Ini::load(h.dir + "menu.ini").get("", "address"), "27.0.0.");
+        s.open("online");
+        s.stand("host");
+        s.key(Key::Accept, Device::Keyboard);
+        SAME(s.screen().id, "host");
+        CHECK(h.rm.state() == Room::State::Hosting && !find(s, "net-start").enabled);
+        turn(s, "owner:1");
+        SAME(find(s, "owner:1").value, "Gastgeber");      /* nobody else there */
+        h.rm.leave();
+    }
     {   /* what has to wait says so */
         FakeHost h;
         h.inside = true;

@@ -64,6 +64,11 @@ public:
         return "?";
     }
 
+    hm::Room rm;
+    hm::Room *room() override { return &rm; }
+    std::string net_version() const override { return "1"; }
+    std::vector<std::string> addresses() const override { return {"192.168.178.123", "100.101.102.103"}; }
+    std::string net_status() const override { return online ? "Online: du bist Gast 1 (Spieler 2, 4) · am Steuer: Gastgeber" : ""; }
     bool in_game() const override { return inside; }
     bool netplay() const override { return online; }
     const RecompLauncherCModProvider *mods() const override { return &provider; }

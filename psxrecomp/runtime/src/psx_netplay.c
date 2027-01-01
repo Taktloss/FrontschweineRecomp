@@ -211,9 +211,36 @@ void psx_netplay_apply_env(PsxNetplayConfig *cfg)
     if (!psx_mod_netplay_rollback_supported()) cfg->rollback = 0;
 }
 
+/* See psx_netplay_set_pad_router. */
+static int (*s_pad_router)(int seats);
+static int s_routed_seat;
+
+void psx_netplay_set_pad_router(int (*router)(int seats))
+{
+    s_pad_router = router;
+}
+
+int psx_netplay_pad_routed(void) { return s_pad_router != NULL; }
+
+/* Which seat drives port 1 in this tick: asked once, before the pads of the
+ * tick are written, so the answer comes from the state all peers share. */
+static void np_route_pads(void)
+{
+    int seat;
+    if (!s_pad_router) return;
+    seat = s_pad_router(g_np_slot_count);
+    s_routed_seat = (seat >= 0 && seat < g_np_slot_count) ? seat : 0;
+}
+
 static void force_session_pads_connected(int slot_count)
 {
     int i;
+    if (s_pad_router) {
+        sio_set_multitap(0);
+        sio_set_pad_connected(0, 1);
+        for (i = 1; i < PSX_MAX_PLAYERS; ++i) sio_set_pad_connected(i, 0);
+        return;
+    }
     slot_count = np_pad_count(slot_count);
     if (slot_count < 2) slot_count = 2;
     if (slot_count > PSX_MAX_PLAYERS) slot_count = PSX_MAX_PLAYERS;
@@ -441,6 +468,8 @@ void psx_start_consumer_note(int slot, uint32_t sim, uint16_t buttons)
 }
 
 #if !defined(PSX_HAS_RECOMP_NET)
+void psx_netplay_set_pad_router(int (*router)(int seats)) { (void)router; }
+int  psx_netplay_pad_routed(void) { return 0; }
 
 int  psx_netplay_active(void) { return 0; }
 int  psx_netplay_is_running(void) { return 0; }
@@ -2545,7 +2574,8 @@ static void apply_pad_slot(int slot, const PsxNetPad *pad)
     if (slot < 0 || slot >= g_np.slot_count || slot >= NP_SLOT_CAP || !pad) return;
     /* The host in the gallery holds slot 0 and no port: its row is applied
      * nowhere, which is what "cannot send inputs" means at this layer. */
-    const int port = np_slot_to_port(slot);
+    int port = np_slot_to_port(slot);
+    if (s_pad_router) port = slot == s_routed_seat ? 0 : -1;
     if (port < 0 || port >= PSX_MAX_PLAYERS) return;
     const int on_tap = sio_pad_on_multitap(port);
     if (psx_start_bisect_enabled() && slot == g_np.local_slot) {
@@ -2651,6 +2681,7 @@ static void host_publish(rnet_u32 tick, const RNetInputSample *by_slot, int slot
     if (n > slots) n = slots;
     if (n > NP_SLOT_CAP) n = NP_SLOT_CAP;
     force_session_pads_connected(n);
+    np_route_pads();
     for (i = 0; i < n; ++i) {
         PsxNetPad pad;
         decode_pad(&by_slot[i], &pad);
@@ -2675,6 +2706,7 @@ static void np_publish_hist_sio(uint32_t tick)
 {
     int i;
     force_session_pads_connected(g_np.slot_count);
+    np_route_pads();
     for (i = 0; i < g_np.slot_count && i < NP_SLOT_CAP; ++i) {
         RNetRbFrame row;
         PsxNetPad pad;
@@ -4599,7 +4631,7 @@ int psx_netplay_start(const PsxNetplayConfig *cfg)
         }
         fflush(stdout);
     }
-    if (np_pad_count(g_np.slot_count) >= 3)
+    if (!s_pad_router && np_pad_count(g_np.slot_count) >= 3)
         sio_set_multitap(1);
     else
         sio_set_multitap(0);

@@ -19,10 +19,12 @@
 #include "hm_common.h"
 #include "hm_look.h"
 #include "hm_mods.h"
+#include "hm_netgame.h"
 #include "hm_version.h"
 #include "host_osd.h"
 #include "mod_plugins.h"
 #include "psx_menu_host.h"
+#include "psx_netplay.h"
 #include "savestate.h"
 
 namespace {
@@ -47,6 +49,16 @@ public:
 
     bool in_game() const override { return true; }
     bool netplay() const override { return h_->netplay_active() != 0; }
+    std::string net_status() const override {
+        if (!netplay() || !net_active()) return "";
+        const auto name = [](int seat) { return seat ? fill(T(Text::Guest), std::to_string(seat)) : std::string(T(Text::HostName)); };
+        const int self = psx_netplay_local_slot();
+        std::string players, text = fill(T(Text::NetSeat), name(self));
+        for (int p = 0; p < 4; p++)
+            if (net_owner(p) == self) players += (players.empty() ? "" : ", ") + std::to_string(p + 1);
+        if (!players.empty()) text += fill(T(Text::NetPlayers), players);
+        return text + fill(T(Text::NetTurn), name(net_turn_seat()));
+    }
     bool has_start_menu() const override {
         RecompLauncherCSettings s{};
         if (h_->launcher_settings_get) h_->launcher_settings_get(&s);

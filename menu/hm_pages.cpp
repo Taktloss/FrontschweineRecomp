@@ -5,6 +5,7 @@
 #include <cstring>
 #include <filesystem>
 
+#include "hm_ini.h"
 #include "hm_text.h"
 
 namespace fs = std::filesystem;
@@ -32,6 +33,10 @@ bool ends(const std::string &name, const char *end) {
 }
 
 const char *const kAspects[] = {"4:3", "16:9", "21:9"};
+/* What an address is typed with on a gamepad; names with other letters come from the clipboard. */
+const char *const kLetters = "0123456789.:abcdefghijklmnopqrstuvwxyz-";
+
+std::string seat_name(int seat) { return seat ? fill(T(Text::Guest), std::to_string(seat)) : std::string(T(Text::HostName)); }
 
 }
 
@@ -529,6 +534,112 @@ Choice volume_choice(int percent) {
     return c;
 }
 
+std::string Pages::address() const { return Ini::load(host_.folder() + "menu.ini").get("", "address"); }
+
+void Pages::set_address(const std::string &a) {
+    const std::string file = host_.folder() + "menu.ini";
+    Ini ini = Ini::load(file);
+    ini.set("", "address", a);
+    ini.save(file);
+}
+
+void Pages::type(const std::string &text) {
+    message_.clear();
+    std::string a = address();
+    if (text.empty() && !a.empty()) a.pop_back();
+    for (char c : text) {
+        c = (char)std::tolower((unsigned char)c);
+        if (c && std::strchr(kLetters, c) && a.size() < 60) a += c;
+    }
+    set_address(a);
+}
+
+void Pages::connect(Menu &menu) {
+    Room *room = host_.room();
+    if (!room) return;
+    if (!room->join(address(), host_.net_version(), host_.net_name())) message_ = T(Text::NetAddress);
+    menu.refresh();
+}
+
+void Pages::room_changed(Menu &menu) {
+    Room *room = host_.room();
+    if (!room) return;
+    if (room->state() == Room::State::Go) return host_.go(Host::Go::Online);
+    if (room->state() == Room::State::Off) {
+        static const Text why[] = {Text::NetClosed, Text::NetPort, Text::NetAddress, Text::NetNoAnswer,
+                                   Text::NetVersion, Text::NetFull, Text::NetLost, Text::NetClosed};
+        if (room->fail() != Room::Fail::None) message_ = T(why[(int)room->fail()]);
+    }
+    menu.refresh();
+}
+
+/* Who is there and who plays whom. */
+void Pages::room_rows(Screen &s) {
+    const Room &room = *host_.room();
+    for (size_t i = 0; i < room.members().size(); i++) {
+        Row r;
+        r.id = "member:" + std::to_string(i);
+        r.kind = Kind::Info;
+        r.label = seat_name((int)i) + ((int)i == room.self() ? std::string(" ") + T(Text::You) : "");
+        r.value = room.members()[i];
+        s.rows.push_back(r);
+    }
+    for (int p = 0; p < 4; p++) {
+        Row r;
+        r.id = "owner:" + std::to_string(p);
+        r.kind = room.hosting() ? Kind::Choice : Kind::Info;
+        r.label = fill(T(Text::PlayerN), std::to_string(p + 1));
+        r.value = seat_name(room.owner(p));
+        r.help = T(Text::OwnerHelp);
+        s.rows.push_back(r);
+    }
+}
+
+void Pages::online(Screen &s) {
+    Room *room = host_.room();
+    if (!room) return;
+    const auto info = [&](const char *id, Text label, const std::string &value) {
+        Row r = row(id, label, Kind::Info);
+        r.value = value;
+        s.rows.push_back(r);
+    };
+    if (s.id == "online") {
+        s.title = T(Text::Online);
+        s.rows = {row("host", Text::HostGame, Kind::Action, T(Text::HostGameHelp)),
+                  row("join", Text::JoinGame, Kind::Action, T(Text::JoinGameHelp))};
+        s.status = T(Text::InternetHelp);
+    } else if (s.id == "host") {
+        s.title = T(Text::HostGame);
+        room_rows(s);
+        Row start = row("net-start", Text::StartTogether, Kind::Action, T(Text::StartTogetherHelp));
+        start.enabled = room->state() == Room::State::Hosting && room->members().size() > 1;
+        s.rows.push_back(start);
+        std::string list;
+        for (const std::string &a : host_.addresses()) list += (list.empty() ? "" : "   ") + a + ":" + std::to_string(room->port());
+        s.status = fill(T(Text::YourAddress), list.empty() ? "?" : list);
+    } else {
+        s.title = T(Text::JoinGame);
+        const Room::State at = room->state();
+        if (at == Room::State::Off) {
+            info("address", Text::Address, address().empty() ? "–" : address());
+            Row letter = row("letter", Text::Letter, Kind::Choice, T(Text::LetterHelp));
+            letter.value = std::string(1, kLetters[letter_]);
+            letter.accepts = true;
+            s.rows.push_back(letter);
+            s.rows.push_back(row("erase", Text::Erase));
+            s.rows.push_back(row("paste", Text::Paste));
+            Row go = row("connect", Text::Connect, Kind::Action, T(Text::ConnectHelp));
+            go.enabled = !address().empty();
+            s.rows.push_back(go);
+        } else {
+            if (at == Room::State::Joining) info("wait", Text::Address, T(Text::Connecting));
+            else room_rows(s);
+            s.rows.push_back(row("leave", Text::Disconnect));
+            if (at == Room::State::Joined) s.status = T(Text::WaitForHost);
+        }
+    }
+}
+
 Screen Pages::screen(const std::string &id, const std::string &tab) {
     Screen s;
     s.id = id;
@@ -542,11 +653,21 @@ Screen Pages::screen(const std::string &id, const std::string &tab) {
             s.rows[2].confirm = T(kept ? Text::AskMainMenu : Text::AskMainMenuLost);
             s.rows[2].enabled = !host_.netplay() && host_.has_start_menu();
             s.rows[3].confirm = T(kept ? Text::AskQuit : Text::AskQuitLost);
-            s.status = T(host_.netplay() ? Text::Online : Text::Paused);
+            if (host_.netplay()) {
+                s.rows[2] = row("main", Text::Disconnect);
+                s.rows[2].confirm = T(Text::AskDisconnect);
+                s.rows[3].confirm = T(Text::AskDisconnect);
+            }
+            const std::string online = host_.net_status();
+            s.status = !host_.netplay() ? T(Text::Paused) : online.empty() ? T(Text::OnlineRunning) : online;
         } else {
             s.rows = {row("continue", Text::Continue, Kind::Action, T(Text::ContinueHelp)), row("play", Text::Play),
                       row("settings", Text::Settings), row("quit", Text::Quit)};
             s.rows[0].enabled = kept && !host_.disc().empty();
+            if (host_.room()) {
+                s.rows.insert(s.rows.begin() + 2, row("online", Text::Online, Kind::Action, T(Text::OnlineHelp)));
+                s.rows[2].enabled = !host_.disc().empty();
+            }
             s.status = T(host_.disc().empty() ? Text::DiscMissing : kept ? Text::DiscFound : Text::NoSaveYet);
         }
     } else if (id == "settings") {
@@ -568,6 +689,8 @@ Screen Pages::screen(const std::string &id, const std::string &tab) {
         players(s);
     } else if (id == "files") {
         files(s, folder_);
+    } else if (id == "online" || id == "host" || id == "join") {
+        online(s);
     }
     if (!message_.empty()) s.status = message_;
     return s;
@@ -576,7 +699,11 @@ Screen Pages::screen(const std::string &id, const std::string &tab) {
 void Pages::change(Menu &, const std::string &, const std::string &id, int dir) {
     message_.clear();
     const auto round = [dir](int at, int n) { return (at + dir + n) % n; };
-    if (id == "turns" || (id.rfind("player", 0) == 0 && id != "players")) {
+    if (id == "letter") {
+        letter_ = round(letter_, (int)std::strlen(kLetters));
+    } else if (id.rfind("owner:", 0) == 0) {
+        if (Room *room = host_.room()) room->turn_owner(std::atoi(id.c_str() + 6), dir);
+    } else if (id == "turns" || (id.rfind("player", 0) == 0 && id != "players")) {
         player_change(id, dir);
     } else if (id == "pview") {
         armed_ = !armed_;
@@ -641,7 +768,27 @@ void Pages::accept(Menu &menu, const std::string &screen, const std::string &id)
                 : home ? std::string(home) : fs::current_path(ec).u8string();
         menu.open("files");
     };
-    if (id == "settings" || id == "keys" || id == "pad" || id == "preview" || id == "players") menu.open(id);
+    if (id == "settings" || id == "keys" || id == "pad" || id == "preview" || id == "players" || id == "online" || id == "join") menu.open(id);
+    else if (id == "host") {
+        Room *room = host_.room();
+        if (room && room->host(kNetPort, host_.net_version(), host_.net_name())) menu.open("host");
+        else message_ = T(Text::NetPort);
+    }
+    else if (id == "letter") type(std::string(1, kLetters[letter_]));
+    else if (id == "erase") type("");
+    else if (id == "paste") {
+        set_address("");
+        type(host_.clipboard());
+    }
+    else if (id == "connect") connect(menu);
+    else if (id == "leave") {
+        if (Room *room = host_.room()) room->leave();
+        menu.refresh();
+    }
+    else if (id == "net-start") {
+        if (Room *room = host_.room()) room->start();
+    }
+    else if (id.rfind("owner:", 0) == 0) change(menu, screen, id, 1);
     else if (screen == "players" && id != "turns") {
         if (menu.device() == Device::Gamepad) player_take(id);
     }

@@ -21212,6 +21212,7 @@ session_reboot:
         int np_slots = net_cfg.slot_count;
         if (np_slots < 2) np_slots = 2;
         if (np_slots > PSX_MAX_PLAYERS) np_slots = PSX_MAX_PLAYERS;
+        if (psx_netplay_pad_routed()) np_slots = 2;   /* one pad goes round: no multitap */
         sio_netplay_canonicalize_session_pads(np_slots);
     } else {
         for (int s = 0; s < PSX_MAX_PLAYERS; s++) {

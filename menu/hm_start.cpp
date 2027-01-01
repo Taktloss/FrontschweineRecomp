@@ -10,9 +10,17 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <fstream>
+#ifdef _WIN32
+#include <winsock2.h>
+#else
+#include <unistd.h>
+#endif
 
 #include "hm_common.h"
 #include "hm_mods.h"
+#include "host_overlay.h"
+#include "hm_netgame.h"
 #include "hm_version.h"
 #include "launcher_backend.h"
 #include "launcher_binds.h"
@@ -32,6 +40,7 @@ extern "C" void psx_keybinds_init(const char *exe_path);
 namespace {
 LauncherModel *g_old;  /* the model of the old page that is open, else null */
 bool g_back;           /* the player left it for the old start page */
+bool g_went_online;
 }
 
 /* The old interface has no way out of a page but its start page. Reaching that is "back" here. */
@@ -181,6 +190,20 @@ public:
 
     void go(Go g) override { wanted = (int)g; }
 
+    Room *room() override { return &room_; }
+    std::string net_version() const override { return HM_VERSION_NUMBER; }
+    std::string net_name() const override {
+        char name[64] = "";
+        return gethostname(name, sizeof name - 1) == 0 ? name : "";
+    }
+    std::vector<std::string> addresses() const override { return own_addresses(); }
+    std::string clipboard() const override {
+        char *text = SDL_GetClipboardText();
+        const std::string out = text ? text : "";
+        SDL_free(text);
+        return out;
+    }
+
     void poll_pads() {
         count_ = launcher_input_poll(pads_, LNG_MAX_PADS, m_->has_gyro_controls ? 1 : 0);
         launcher_binds_sync_psx_pad_sources(m_, pads_, count_);
@@ -191,6 +214,7 @@ public:
     const Input *input = nullptr;
 
 private:
+    Room room_;
     static constexpr int kVsync[4] = {RECOMP_LAUNCHER_VSYNC_OFF, RECOMP_LAUNCHER_VSYNC_ON, RECOMP_LAUNCHER_VSYNC_ADAPTIVE, RECOMP_LAUNCHER_VSYNC_VRR};
     LauncherModel *m_;
     LauncherPad pads_[LNG_MAX_PADS]{};
@@ -202,6 +226,54 @@ private:
 /* What only the old pages can do at the first start: build the game, take a BIOS. */
 bool needs_old_setup(const LauncherModel *m) {
     return m->setup_preparing || (m->setup_wizard_open && m->prepare_required_before_continue);
+}
+
+/* The address of the host, typed or pasted on the page that asks for it. */
+bool typed(const SDL_Event &e, Menu &menu, Pages &pages) {
+    if (e.type != SDL_EVENT_KEY_DOWN || menu.screen().id != "join" || menu.screen().rows.empty() ||
+        menu.screen().rows[0].id != "address" || (e.key.mod & (SDL_KMOD_ALT | SDL_KMOD_GUI)))
+        return false;
+    const SDL_Keycode key = SDL_GetKeyFromScancode(e.key.scancode, e.key.mod, false);
+    std::string text;
+    if (e.key.mod & SDL_KMOD_CTRL) {
+        if (e.key.key != SDLK_V) return false;
+        char *clip = SDL_GetClipboardText();
+        text = clip ? clip : "";
+        SDL_free(clip);
+    } else if (e.key.key == SDLK_BACKSPACE) {
+        pages.type("");
+        menu.refresh();
+        return true;
+    } else if (e.key.key >= SDLK_KP_1 && e.key.key <= SDLK_KP_0) {
+        text = "1234567890"[e.key.key - SDLK_KP_1];
+    } else if (e.key.key == SDLK_KP_PERIOD) {
+        text = ".";
+    } else if (key > 32 && key < 127) {
+        text = (char)key;
+    } else {
+        return false;
+    }
+    pages.type(text);
+    menu.refresh();
+    return true;
+}
+
+/* After an online game the program starts anew: the start menu says why it ended. */
+void start_anew(const LauncherModel *m) {
+    const char *why = m->netplay && m->netplay->last_error ? m->netplay->last_error(m->netplay->ctx) : nullptr;
+    const std::string w = why ? why : "";
+    put_environment("HM_NET_NOTE", w.find("matching") != w.npos || w.find("differently") != w.npos ? "desync"
+                                   : w.find("could not") != w.npos ? "link" : w.empty() ? "" : "ended");
+#ifndef _WIN32
+    std::vector<std::string> args;
+    std::ifstream in("/proc/self/cmdline", std::ios::binary);
+    for (std::string a; std::getline(in, a, '\0');) args.push_back(a);
+    std::vector<char *> argv;
+    for (std::string &a : args) argv.push_back(a.data());
+    argv.push_back(nullptr);
+    /* the runtime's way: its timers would end the new program */
+    if (!args.empty()) psx_relaunch_self((int)args.size(), argv.data());
+#endif
 }
 
 /* Our menu. NONE: the drawing does not work here, the old menu has to do. */
@@ -220,6 +292,12 @@ LngAction run(LauncherPlatform *p, LauncherModel *m, const LauncherTheme *th) {
     bool close = false;
     const Uint64 began = SDL_GetTicks();
     launcher_debug_init();
+    if (const char *note = std::getenv("HM_NET_NOTE"); note && *note) {
+        const std::string n = note;
+        pages.say(T(n == "desync" ? Text::NetDesync : n == "link" ? Text::NetNoLink : Text::NetEnded));
+        menu.refresh();
+        put_environment("HM_NET_NOTE", "");
+    }
 
     const auto leave_for_old = [&] {
         canvas.close();                        /* the old interface wants the only ImGui context */
@@ -257,6 +335,7 @@ LngAction run(LauncherPlatform *p, LauncherModel *m, const LauncherTheme *th) {
                 if ((e.type == SDL_EVENT_KEY_DOWN && e.key.key == SDLK_ESCAPE) || (e.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN && e.gbutton.button == SDL_GAMEPAD_BUTTON_EAST))
                     work.job.request_cancel();
             } else if (host.wanted < 0) {
+                if (typed(e, menu, pages)) continue;
                 input.event(e, menu, (float)ww, (float)wh);
                 if (e.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN)
                     if (const std::string name = host.claim(e.gbutton.which); !name.empty()) {
@@ -268,6 +347,9 @@ LngAction run(LauncherPlatform *p, LauncherModel *m, const LauncherTheme *th) {
         if (busy && close) work.job.request_cancel();
 
         launcher_platform_refresh_metrics(p);
+        const std::string &at = menu.screen().id;
+        if (at != "host" && at != "join" && host.room()->state() != Room::State::Off) host.room()->leave();
+        if (host.room()->tick(SDL_GetTicks())) pages.room_changed(menu);
         if (!busy) {
             test_pads_tick();
             host.poll_pads();
@@ -324,6 +406,30 @@ LngAction run(LauncherPlatform *p, LauncherModel *m, const LauncherTheme *th) {
         case Host::Go::OldMenu:
             leave_for_old();
             return old_menu(p, m, th);
+        case Host::Go::Online: {
+            /* the room's game goes on in the session of the runtime */
+            const NetStart start = host.room()->result();
+            go_on_where_left(false);
+            if (m->setup_wizard_open || launcher_model_bios_blocks_play(m) || !launcher_model_can_launch(m)) {
+                leave_for_old();
+                return old_menu(p, m, th);
+            }
+            RecompLauncherCNetplayLaunch &l = m->s.netplay_launch;
+            l = {};
+            l.enabled = 1;
+            l.local_slot = start.seat;
+            l.input_player = -1;
+            l.session_id = start.session;
+            l.input_delay = start.delay;
+            l.input_prediction = 2;
+            l.player_count = l.max_slots = start.seats;
+            std::snprintf(l.bind_hostport, sizeof l.bind_hostport, "%s", start.bind.c_str());
+            std::snprintf(l.peer_hostport, sizeof l.peer_hostport, "%s", start.peer.c_str());
+            net_begin(start);
+            g_went_online = true;
+            m->action = LNG_ACTION_LAUNCH;
+            break;
+        }
         case Host::Go::Quit: m->action = LNG_ACTION_QUIT; break;
         default: break;
         }
@@ -338,6 +444,7 @@ LngAction run(LauncherPlatform *p, LauncherModel *m, const LauncherTheme *th) {
 }
 
 LngAction menu_run(LauncherPlatform *p, LauncherModel *m, const LauncherTheme *th) {
+    if (g_went_online) start_anew(m);      /* the launcher is back: the online game is over */
     const char *old = std::getenv("PSX_OLD_MENU");
     if (!(old && *old == '1') && !m->in_session && !needs_old_setup(m)) {
         const LngAction act = run(p, m, th);

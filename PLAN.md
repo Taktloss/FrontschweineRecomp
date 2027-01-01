@@ -22,7 +22,7 @@ deutsche Disc SLES-02767. Die Werte dafür stammen aus [Nero2611/FrontschweineRe
 5. [ ] Grafik (interne Auflösung ab Werk 4x; HD-Texturen als Mod vorhanden, noch ungetestet; Zwischenbilder brauchen
        `render_thread` und `offer_frame_generation`; Umgebungsverdeckung fehlt im Framework)
 6. [x] Belegung, Tastenhinweise je Gerät, Fortsetzen, Intros überspringen
-7. [~] Cheats sind drin (siehe unten). Offen: mehr Controller (prüfen, was das Spiel hergibt), Online
+7. [~] Cheats und Online sind drin (siehe unten). Offen: mehr Controller (prüfen, was das Spiel hergibt), Online zwischen zwei Rechnern
 8. [~] Moderne Steuerung: freie Kamera (rechter Stick, Maus), Laufen aus Sicht der Kamera (siehe unten), die Übersicht
        der Steuerung im Menü und Tastatur+Maus-Belegung sind drin.
        Empfindlichkeit und Umkehren stehen im Menü. Zielen mit Maus und rechtem Stick ist drin. Offen: Gyro, Zielen in Fahrzeugen, Test mit echtem Pad
@@ -120,6 +120,8 @@ steuern mit `tools/spiel.py`. Die Karte „Krabbeldecke“ ist mit Absicht knall
 - `recompiler/lib/rabbitizer/*/generated/` ergänzt (fehlte in der Vorlage, ohne sie baut der Recompiler unter Linux nicht).
 - `runtime/src/main.cpp`: `keybinds.ini` wird im Ordner des Programms gesucht (unter Linux wurde sie nie gelesen).
 
+`runtime/src/psx_netplay.c` und `main.cpp`: `psx_netplay_set_pad_router` (ein Pad geht reihum, ohne Multitap).
+
 `psx_mod_set_port_pads(port, ids, count)` (`main.cpp`, `mod_plugins.h`): ein Port liest die genannten Gamepads statt
 seines eigenen; Belegung, Totzonen und Vibration bleiben. Dazu öffnet Back+L3 das Menü auch auf diesen Pads.
 
@@ -130,6 +132,23 @@ seines eigenen; Belegung, Totzonen und Vibration bleiben. Dazu öffnet Back+L3 d
 - Offen: Die Teamplätze werden nicht geleert. Nach einem Mehrspielerspiel können in der Kampagne alte
   „Menschen“-Teams stehen bleiben; mit eingeschalteter Option steuert dann nur das Pad von Spieler 1.
 - Test-Pads (nur Debug-Build): `PSX_TEST_PADS=<Datei>`.
+
+## Online (`menu/hm_room.*`, `menu/hm_netgame.*`)
+
+- Aus dem Framework: recomp-net im **Delay-Sync** (nur Eingaben, jeder rechnet alles), ab 3 Teilnehmern der Gastgeber
+  als Verteiler, Speicherkarten des Gastgebers an alle (Gäste in `saves/netplay/`), Prüfsummen je Bild mit Abbruch bei
+  Abweichung. Kein Rollback (Rundenspiel), kein Lobbyserver, kein ICE (`RNET_ENABLE_ICE=OFF`).
+- Eigenes: Raum vor dem Start (UDP 7777, derselbe Port wie im Spiel), Zuordnung Spieler → Teilnehmer, Verzögerung aus
+  der gemessenen Laufzeit.
+- Das Spiel liest ein Pad für alle: `psx_netplay_set_pad_router` legt das des Teilnehmers am Zug auf Port 1
+  (Reihenfolge der Menschen-Teams wie bei den Gamepads), sonst das des Gastgebers.
+- `MAX_PLAYERS 4` sind nur die Plätze im Netz; offline bleibt `players = 2`.
+- Alle Mods außer reiner Darstellung sind online aus (Vorgabe des Frameworks ohne `content_negotiation`).
+- Nach der Partie startet das Programm neu und sagt im Startmenü, warum sie endete.
+- Test: `tools/netztest.py` (Bau mit `PSX_DEBUG_TOOLS`, Xvfb, Umweg mit 40 ms je Richtung).
+  Geprüft auf einem Rechner: 2 Teilnehmer bis in die Schlacht mit Wechsel des Zugs, 3 Teilnehmer bis zum Titel,
+  Abbruch bei geändertem Speicherbyte, Trennen. Ungeprüft: zwei echte Rechner, Internet, Steam Deck, 4 Teilnehmer,
+  ganze Partie bis zum Ende und Speichern danach.
 
 ## Zwischenbilder
 

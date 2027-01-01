@@ -8,11 +8,11 @@ if(NOT CMAKE_BUILD_TYPE)
 endif()
 set(ROOT ${CMAKE_CURRENT_LIST_DIR}/../..)
 set(IMGUI ${ROOT}/recomp-ui/src/third_party/imgui)
-add_library(menu STATIC ../hm_core.cpp ../hm_ini.cpp ../hm_binds.cpp ../hm_text.cpp ../hm_pages.cpp ../hm_pads.cpp ../hm_draw.cpp
+add_library(menu STATIC ../hm_core.cpp ../hm_ini.cpp ../hm_binds.cpp ../hm_text.cpp ../hm_pages.cpp ../hm_pads.cpp ../hm_room.cpp ../hm_draw.cpp
     ${IMGUI}/imgui.cpp ${IMGUI}/imgui_draw.cpp ${IMGUI}/imgui_tables.cpp ${IMGUI}/imgui_widgets.cpp)
 target_include_directories(menu PUBLIC ${ROOT}/recomp-ui/src ${ROOT}/recomp-ui/src/common ${IMGUI})
 enable_testing()
-foreach(name test_core test_pages test_pads bilder)
+foreach(name test_core test_pages test_pads test_room bilder)
     add_executable(${name} ${name}.cpp)
     target_link_libraries(${name} PRIVATE menu)
     add_test(NAME ${name} COMMAND ${name})
