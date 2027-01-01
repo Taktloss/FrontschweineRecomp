@@ -199,3 +199,16 @@ Karte, Kameraschnitte, freie Kamera, Mauszielen, Bildabstände, Kosten.
 
 `runtime/src/gpu_gl_renderer.c`: `gl_renderer_set_blob_shadow` (allgemein: eine abziehende Schattenkachel als weiche
 Scheibe zeichnen).
+
+## Stand am 01.01.2027 (Pause)
+
+- Veröffentlicht: 0.6.1 (github.com/Taktloss/FrontschweineRecomp). Release entsteht durch eine Marke `v*`.
+- Gespielt wird mit dem Einrichtungs-AppImage (`~/Schreibtisch/`), installiert in `~/.local/share/frontschweine`.
+  `build/` ist gelöscht und entsteht mit `generate` + `rebuild` neu.
+- Zweig `frontschweine` (nur lokal) hat die alte Geschichte mit der Vorlage; nie veröffentlichen.
+- Die alten Spielstände in `saves/` unterscheiden sich von denen der Installation.
+- 0.6.1: Bei nur einem Gamepad und Spieler 1 = Tastatur kam das Pad im Spiel nicht an (die freie Kamera ging noch,
+  sie liest es selbst). Ungeprüft mit echtem Pad.
+
+Als Nächstes: Gamepad nach dem Update, Steam Deck, Online zu zweit, Zwischenbilder (alles der Nutzer).
+Offen: Windows, Mods im Menü, Karten-Editor, Lenkrakete/Luftschlag/Fallschirm mit der Maus, Cheats und 60 Hz online.
