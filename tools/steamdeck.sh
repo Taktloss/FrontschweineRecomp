@@ -18,6 +18,8 @@ if [ -z "$werkzeug" ]; then
     chmod +x "$werkzeug"
 fi
 
+export TMPDIR=$PWD/.cache
+mkdir -p "$TMPDIR"
 app=dist/AppDir
 rm -rf "$app"
 mkdir -p "$app/disc" "$app/spiel" "$app/vorgabe/saves" "$app/vorgabe/mods"
