@@ -3,6 +3,7 @@
 #include <fstream>
 
 #include "../hm_ini.h"
+#include "../hm_mods.h"
 #include "check.h"
 #include "fake_host.h"
 
@@ -255,6 +256,15 @@ int main() {
         turn(s, "owner:1");
         SAME(find(s, "owner:1").value, "Gastgeber");      /* nobody else there */
         h.rm.leave();
+    }
+    {   /* what an online match takes over from the mod it switches off */
+        FakeHost h;
+        static std::string taken;
+        taken.clear();
+        hand_over(h.mods(), "free-look", [](const char *id, const char *value) {
+            taken += std::string(id ? id : "on") + "=" + value + " ";
+        });
+        SAME(taken, "on=true mouse_speed=100 stick_speed=100 invert_y=false aim=true walk=modern ");
     }
     {   /* what has to wait says so */
         FakeHost h;

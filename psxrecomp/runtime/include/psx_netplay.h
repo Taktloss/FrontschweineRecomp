@@ -212,6 +212,22 @@ int  psx_netplay_start(const PsxNetplayConfig *cfg);
 void psx_netplay_set_pad_router(int (*router)(int seats));
 int  psx_netplay_pad_routed(void);
 
+/* Game input that travels with each seat's pad (delay sync only), for a game
+ * plugin whose host-side input (mouse, camera stick, own options) changes the
+ * game: every peer then applies the same bytes in the same tick.
+ * sample: this peer's input, asked once for every tick it sends.
+ * apply: each seat's input of a tick, in seat order, before the guest runs it.
+ * loaded: a savestate was loaded on all peers; forget host-side state.
+ * Set it before psx_netplay_start; the descriptor must live on. NULL: none. */
+#define PSX_NETPLAY_EXTRA_BYTES 16
+typedef struct PsxNetplayExtra {
+    int  size; /* 1 .. PSX_NETPLAY_EXTRA_BYTES */
+    void (*sample)(uint8_t *out);
+    void (*apply)(uint32_t tick, int seat, const uint8_t *in);
+    void (*loaded)(void);
+} PsxNetplayExtra;
+void psx_netplay_set_extra_input(const PsxNetplayExtra *extra);
+
 /* Host relay over ICE: take the launch's connected agents from the lobby
  * client and hold them until psx_netplay_start adopts them. Call where the
  * launch is consumed, BEFORE the lobby launch is cleared (the lobby destroys an

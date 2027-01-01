@@ -39,6 +39,8 @@ const struct Registered {
 
 }
 
+extern "C" int hm_net_turn_seat(void) { return hm::net_turn_seat(); }
+
 namespace hm {
 
 void turn_now(int *humans, int *turn) {

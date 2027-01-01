@@ -222,6 +222,15 @@ void psx_netplay_set_pad_router(int (*router)(int seats))
 
 int psx_netplay_pad_routed(void) { return s_pad_router != NULL; }
 
+/* See psx_netplay_set_extra_input. The bytes follow the pad in its sample. */
+static const PsxNetplayExtra *s_extra;
+
+void psx_netplay_set_extra_input(const PsxNetplayExtra *extra)
+{
+    s_extra = extra && extra->size > 0 && extra->size <= PSX_NETPLAY_EXTRA_BYTES
+                  ? extra : NULL;
+}
+
 /* Which seat drives port 1 in this tick: asked once, before the pads of the
  * tick are written, so the answer comes from the state all peers share. */
 static void np_route_pads(void)
@@ -469,6 +478,7 @@ void psx_start_consumer_note(int slot, uint32_t sim, uint16_t buttons)
 
 #if !defined(PSX_HAS_RECOMP_NET)
 void psx_netplay_set_pad_router(int (*router)(int seats)) { (void)router; }
+void psx_netplay_set_extra_input(const PsxNetplayExtra *extra) { (void)extra; }
 int  psx_netplay_pad_routed(void) { return 0; }
 
 int  psx_netplay_active(void) { return 0; }
@@ -2110,6 +2120,7 @@ static void np_commit_load_sync(void)
 {
     if (g_np.load_sync_done || !g_np.session)
         return;
+    if (s_extra && s_extra->loaded) s_extra->loaded();
     /* Suppress empty tips only for the hard_resync→prime window. */
     rnet_session_set_input_send_suppress(g_np.session, 1);
     rnet_session_hard_resync(g_np.session);
@@ -2669,6 +2680,10 @@ static void host_sample_local(rnet_u32 tick, RNetInputSample *out, void *ctx)
     if (st->staged_valid) pad = st->staged;
     pad.connected = 1;
     encode_pad(&pad, out, tick);
+    if (s_extra && s_extra->sample) {
+        s_extra->sample(out->bytes + PSX_NETPLAY_PAD_BYTES);
+        out->size = (rnet_u16)(PSX_NETPLAY_PAD_BYTES + s_extra->size);
+    }
 }
 
 static void host_publish(rnet_u32 tick, const RNetInputSample *by_slot, int slots, void *ctx)
@@ -2687,6 +2702,13 @@ static void host_publish(rnet_u32 tick, const RNetInputSample *by_slot, int slot
         decode_pad(&by_slot[i], &pad);
         apply_pad_slot(i, &pad);
         note_sim_pad(i, tick, &pad);
+        if (s_extra && s_extra->apply) {
+            static const rnet_u8 none[PSX_NETPLAY_EXTRA_BYTES];
+            const int sent = by_slot[i].valid &&
+                by_slot[i].size >= PSX_NETPLAY_PAD_BYTES + s_extra->size;
+            s_extra->apply(tick, i,
+                           sent ? by_slot[i].bytes + PSX_NETPLAY_PAD_BYTES : none);
+        }
     }
 }
 

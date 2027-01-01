@@ -48,9 +48,10 @@ Im selben Netzwerk reicht die Adresse. Über das Internet muss der Gastgeber im 
 weiterleiten (und die Firewall ihn lassen), oder alle sind in einem privaten Netz wie [Tailscale](https://tailscale.com)
 oder ZeroTier und nehmen die Adresse daraus. Es gibt keinen Vermittlungsserver, nichts geht an Dritte.
 
-Es zählt der Spielstand des Gastgebers; die Spielstände der anderen bleiben unberührt. Online läuft das Spiel wie auf der
-PlayStation: Cheats, 60 Hz, modernes Laufen, freie Kamera, Mauszielen, Breitbild, Sofort-Laden und Intros überspringen sind aus.
-Schärfe und Bildeinstellungen wählt jeder selbst.
+Es zählt der Spielstand des Gastgebers; die Spielstände der anderen bleiben unberührt. Modernes Laufen, freie Kamera und
+Mauszielen gehen auch online: Jeder spielt in seinem Zug mit seinen eigenen Einstellungen (Laufen Modern oder Klassisch,
+Empfindlichkeit, Umkehren), eingestellt vor dem Start; die anderen sehen dabei seine Kamera. Cheats, 60 Hz, Breitbild,
+Sofort-Laden und Intros überspringen sind online aus. Schärfe und Bildeinstellungen wählt jeder selbst.
 
 ### Befehlszeile
 

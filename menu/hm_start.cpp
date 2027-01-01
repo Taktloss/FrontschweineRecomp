@@ -37,6 +37,8 @@
 /* psx_keybinds.h would bring the SDL2 names with it */
 extern "C" void psx_keybinds_init(const char *exe_path);
 
+extern "C" void camera_look_net_option(const char *id, const char *value);      /* mods/plugins/camera_look.c */
+
 namespace {
 LauncherModel *g_old;  /* the model of the old page that is open, else null */
 bool g_back;           /* the player left it for the old start page */
@@ -425,6 +427,7 @@ LngAction run(LauncherPlatform *p, LauncherModel *m, const LauncherTheme *th) {
             l.player_count = l.max_slots = start.seats;
             std::snprintf(l.bind_hostport, sizeof l.bind_hostport, "%s", start.bind.c_str());
             std::snprintf(l.peer_hostport, sizeof l.peer_hostport, "%s", start.peer.c_str());
+            hand_over(m->mods, "free-look", camera_look_net_option);
             net_begin(start);
             g_went_online = true;
             m->action = LNG_ACTION_LAUNCH;

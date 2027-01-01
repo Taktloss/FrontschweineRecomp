@@ -120,7 +120,8 @@ steuern mit `tools/spiel.py`. Die Karte „Krabbeldecke“ ist mit Absicht knall
 - `recompiler/lib/rabbitizer/*/generated/` ergänzt (fehlte in der Vorlage, ohne sie baut der Recompiler unter Linux nicht).
 - `runtime/src/main.cpp`: `keybinds.ini` wird im Ordner des Programms gesucht (unter Linux wurde sie nie gelesen).
 
-`runtime/src/psx_netplay.c` und `main.cpp`: `psx_netplay_set_pad_router` (ein Pad geht reihum, ohne Multitap).
+`runtime/src/psx_netplay.c` und `main.cpp`: `psx_netplay_set_pad_router` (ein Pad geht reihum, ohne Multitap),
+`psx_netplay_set_extra_input` (zusätzliche Eingaben des Spiels je Tick, nur Delay-Sync).
 
 `psx_mod_set_port_pads(port, ids, count)` (`main.cpp`, `mod_plugins.h`): ein Port liest die genannten Gamepads statt
 seines eigenen; Belegung, Totzonen und Vibration bleiben. Dazu öffnet Back+L3 das Menü auch auf diesen Pads.
@@ -144,11 +145,20 @@ seines eigenen; Belegung, Totzonen und Vibration bleiben. Dazu öffnet Back+L3 d
   (Reihenfolge der Menschen-Teams wie bei den Gamepads), sonst das des Gastgebers.
 - `MAX_PLAYERS 4` sind nur die Plätze im Netz; offline bleibt `players = 2`.
 - Alle Mods außer reiner Darstellung sind online aus (Vorgabe des Frameworks ohne `content_negotiation`).
+- Ausnahme seit 0.5.0: freie Kamera, Mauszielen, modernes Laufen (`camera_look.c`). Jeder schickt je Tick 11 Bytes mit
+  seinem Pad (Flags, Maus, beide Sticks, Empfindlichkeit schon eingerechnet; `psx_netplay_set_extra_input`), es gilt
+  der Teilnehmer am Zug. Die Haken laufen online als Netplay-Haken des Spiels, Zeit zählt in Ticks, Sinus/Arkustangens
+  rechnen mit eigenen Reihen (libm kann je Rechner abweichen). Einstellungen übergibt das Startmenü vor der Partie.
 - Nach der Partie startet das Programm neu und sagt im Startmenü, warum sie endete.
 - Test: `tools/netztest.py` (Bau mit `PSX_DEBUG_TOOLS`, Xvfb, Umweg mit 40 ms je Richtung).
   Geprüft auf einem Rechner: 2 Teilnehmer bis in die Schlacht mit Wechsel des Zugs, 3 Teilnehmer bis zum Titel,
   Abbruch bei geändertem Speicherbyte, Trennen. Ungeprüft: zwei echte Rechner, Internet, Steam Deck, 4 Teilnehmer,
   ganze Partie bis zum Ende und Speichern danach.
+  0.5.0 mit 2 Teilnehmern: Kamera mit Stick und Maus, modernes Laufen, Mauszielen, Züge beider Seiten, Eingaben des
+  nicht Aktiven wirkungslos, keine Abweichung bis Tick 23000, Gegenprobe bricht ab. Ungeprüft: echte Maus im Fenster,
+  Laden eines Zwischenstands online, „Klassisch“ online.
+- Direktstart per Befehlszeile (`NETZ_DIREKT=1`) zeigt beim Boot eine einzelne Abweichung bei Tick 586, auch ohne die
+  Änderungen von 0.5.0; über den Raum nicht. Ursache offen.
 
 ## Zwischenbilder
 

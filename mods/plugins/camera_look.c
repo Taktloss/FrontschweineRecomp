@@ -22,19 +22,30 @@
  * On entry to the game's player control (0x800D1A68) a direction on d-pad or
  * left stick turns the hog that way, relative to the picture, and is handed on
  * as "forward". Walking, jumping and their limits stay the game's own.
+ *
+ * Online, every participant computes the game, so nothing here may depend on
+ * this computer. Each one sends what mouse and sticks ask for (with its own
+ * settings already applied) along with its pad; the input of whoever has the
+ * turn steers the camera and the hog on all of them, and time is counted in
+ * ticks. The hooks are the game's netplay hooks then, as an online match
+ * switches the mod off.
  */
 #include <math.h>
 #include <stdint.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
 #include "cpu_state.h"
 #include "mod_plugins.h"
+#include "psx_keybinds.h"
+#include "psx_netplay.h"
 #include <SDL3/SDL.h>
 
 #include "battle.h"
 
 extern int hm_pad_in_use(uint32_t id);
+extern int hm_net_turn_seat(void);
 
 #define PLUGIN_ID "hogsofwar.free-look"
 #define PACKAGE_ID "hogsofwar.enhancement.free-look"
@@ -97,6 +108,15 @@ extern int hm_pad_in_use(uint32_t id);
 #define AIM_SCOPE         0.3f /* the scope magnifies */
 #define PAUSE_MS         250u  /* the turn clock stands still */
 
+/* What one participant sends each tick: flags, then halves, low byte first:
+ * mouse movement in quarter counts (x, y), right stick in thousandths (x, y),
+ * and the left stick as two bytes. */
+#define NET_BYTES    11
+#define NET_ON     0x01u /* the mod is on */
+#define NET_AIM    0x02u
+#define NET_MODERN 0x04u
+#define TICK_MS      20u /* PAL */
+
 /* Pad word bits (active low): d-pad, R2, R1, cross, square. */
 #define PAD_ACTIONS 0xCAF0u
 
@@ -122,6 +142,13 @@ static uint32_t s_walker;      /* the hog the camera is held for, 0: none */
 static int s_holding;          /* the camera does not follow the hog now */
 static float s_view;           /* where the picture points */
 static float s_anchor;         /* where the game's camera is told to point */
+
+/* Online: what the participant at turn sent, and this one's settings. */
+static int s_net;
+static uint32_t s_tick;
+static uint8_t s_in[NET_BYTES];
+static float s_net_mx, s_net_my; /* mouse movement the camera has not used */
+static int s_net_on = 1;
 
 /* -1: not an option of this mod. */
 static int set_option(const char* id, const char* value) {
@@ -155,6 +182,13 @@ static void read_options(void) {
     }
 }
 
+/* Online the mod is switched off, so the menu hands this player's settings
+ * over before the match starts. id NULL: whether the mod is on at all. */
+void camera_look_net_option(const char* id, const char* value) {
+    if (id) (void)set_option(id, value);
+    else s_net_on = strcmp(value, "true") == 0;
+}
+
 static int option_changed(const char* id, const char* value) {
     return set_option(id, value) > 0;
 }
@@ -166,19 +200,31 @@ static float stick_value(int raw) {
     return raw < 0 ? -curved : curved;
 }
 
-/* Strongest right stick of all pads that may steer now. */
-static void right_stick(float* x, float* y) {
+/* Strongest stick of all pads that may steer now. */
+static void pad_stick(SDL_GamepadAxis axis_x, SDL_GamepadAxis axis_y, int* x, int* y) {
     int rx = 0, ry = 0, count = 0;
     SDL_JoystickID* ids = SDL_GetGamepads(&count);
     for (int i = 0; ids && i < count; i++) {
         SDL_Gamepad* pad = SDL_GetGamepadFromID(ids[i]);
         if (!pad || !hm_pad_in_use((uint32_t)ids[i])) continue;
-        const int ax = SDL_GetGamepadAxis(pad, SDL_GAMEPAD_AXIS_RIGHTX);
-        const int ay = SDL_GetGamepadAxis(pad, SDL_GAMEPAD_AXIS_RIGHTY);
+        const int ax = SDL_GetGamepadAxis(pad, axis_x);
+        const int ay = SDL_GetGamepadAxis(pad, axis_y);
         if (abs(ax) > abs(rx)) rx = ax;
         if (abs(ay) > abs(ry)) ry = ay;
     }
     SDL_free(ids);
+    *x = rx;
+    *y = ry;
+}
+
+static void right_stick(float* x, float* y) {
+    if (s_net) {
+        *x = (int16_t)(s_in[5] | s_in[6] << 8) / 1000.0f;
+        *y = (int16_t)(s_in[7] | s_in[8] << 8) / 1000.0f;
+        return;
+    }
+    int rx, ry;
+    pad_stick(SDL_GAMEPAD_AXIS_RIGHTX, SDL_GAMEPAD_AXIS_RIGHTY, &rx, &ry);
     /* Keys bound to rs_* and injected test input arrive through the pad port. */
     uint8_t port[4] = { 0x80, 0x80, 0x80, 0x80 };
     sio_get_pad_sticks(0, port);
@@ -203,7 +249,7 @@ static int player_acts(void) {
 /* The hog a player is aiming with, 0 if nobody is. */
 static uint32_t aiming_hog(void) {
     const uint32_t hog = turn_hog();
-    if (!s_aim || !human_hog(hog)) return 0;
+    if (!(s_net ? (s_in[0] & NET_AIM) != 0 : s_aim) || !human_hog(hog)) return 0;
     if (psx_mod_read_word(hog + HOG_AIMING) != 1u ||
         psx_mod_read_word(hog + HOG_ARMED) != 1u ||
         !psx_mod_read_word(hog + HOG_WEAPON) ||
@@ -249,7 +295,7 @@ static void face_view(uint32_t hog) {
  * not get it. */
 static int hold_camera(void) {
     const uint32_t hog = turn_hog();
-    if (!s_modern || !human_hog(hog)) {
+    if (!(s_net ? (s_in[0] & NET_MODERN) != 0 : s_modern) || !human_hog(hog)) {
         s_walker = 0;
         return 0;
     }
@@ -293,8 +339,12 @@ static void aim(uint32_t hog, float yaw, float pitch) {
     psx_mod_write_half(hog + HOG_PITCH, (uint16_t)value);
 }
 
+static uint64_t now_ms(void) {
+    return s_net ? (uint64_t)s_tick * TICK_MS : SDL_GetTicks();
+}
+
 static void update_offset(uint32_t camera) {
-    const uint64_t now = SDL_GetTicks();
+    const uint64_t now = now_ms();
     float dt = (float)(now - s_last_view_ms) / 1000.0f;
     /* After a pause the mouse has moved for the menu, not for the camera. */
     const int resumed = dt > 0.2f;
@@ -303,9 +353,21 @@ static void update_offset(uint32_t camera) {
 
     float sx, sy, mx = 0.0f, my = 0.0f;
     right_stick(&sx, &sy);
-    SDL_GetRelativeMouseState(&mx, &my);
-    SDL_Window* window = SDL_GetKeyboardFocus();
-    if (resumed || !window || !SDL_GetWindowRelativeMouseMode(window)) mx = my = 0.0f;
+    /* What the sender has scaled and turned round needs neither again. */
+    const float mouse_speed = s_net ? 1.0f : s_mouse_speed;
+    const float stick_speed = s_net ? 1.0f : s_stick_speed;
+    const float invert = s_net ? 1.0f : s_invert;
+    if (s_net) {
+        if (!resumed) {
+            mx = s_net_mx;
+            my = s_net_my;
+        }
+        s_net_mx = s_net_my = 0.0f;
+    } else {
+        SDL_GetRelativeMouseState(&mx, &my);
+        SDL_Window* window = SDL_GetKeyboardFocus();
+        if (resumed || !window || !SDL_GetWindowRelativeMouseMode(window)) mx = my = 0.0f;
+    }
 
     const int paused = game_paused(now);
     const int held = !paused && hold_camera();
@@ -318,21 +380,21 @@ static void update_offset(uint32_t camera) {
             psx_mod_read_word(target + CAM_MODE) == CAM_MODE_SCOPE ? AIM_SCOPE : 1.0f;
         /* The picture has to point where the shot goes. */
         s_yaw = s_pitch = 0.0f;
-        aim(hog, scope * (mx * AIM_YAW * s_mouse_speed + sx * AIM_STICK_YAW * s_stick_speed * dt),
-            -s_invert * scope * (my * AIM_PITCH * s_mouse_speed + sy * AIM_STICK_PITCH * s_stick_speed * dt));
+        aim(hog, scope * (mx * AIM_YAW * mouse_speed + sx * AIM_STICK_YAW * stick_speed * dt),
+            -invert * scope * (my * AIM_PITCH * mouse_speed + sy * AIM_STICK_PITCH * stick_speed * dt));
         return;
     }
 
     if (held) {
         /* The offset is whatever the game's camera has not reached. */
-        s_view = wrap(s_view + sx * STICK_YAW_RATE * s_stick_speed * dt + mx * MOUSE_YAW * s_mouse_speed);
+        s_view = wrap(s_view + sx * STICK_YAW_RATE * stick_speed * dt + mx * MOUSE_YAW * mouse_speed);
         const float step = ANCHOR_RATE * dt, off = wrap(s_view - s_anchor);
         s_anchor = wrap(s_anchor + (off > step ? step : off < -step ? -step : off));
         s_yaw = wrap(s_view - (float)(int32_t)psx_mod_read_word(camera + CAM_YAW));
-        s_pitch += s_invert * (sy * STICK_PITCH_RATE * s_stick_speed * dt + my * MOUSE_PITCH * s_mouse_speed);
+        s_pitch += invert * (sy * STICK_PITCH_RATE * stick_speed * dt + my * MOUSE_PITCH * mouse_speed);
     } else if (sx != 0.0f || sy != 0.0f || mx != 0.0f || my != 0.0f) {
-        s_yaw += sx * STICK_YAW_RATE * s_stick_speed * dt + mx * MOUSE_YAW * s_mouse_speed;
-        s_pitch += s_invert * (sy * STICK_PITCH_RATE * s_stick_speed * dt + my * MOUSE_PITCH * s_mouse_speed);
+        s_yaw += sx * STICK_YAW_RATE * stick_speed * dt + mx * MOUSE_YAW * mouse_speed;
+        s_pitch += invert * (sy * STICK_PITCH_RATE * stick_speed * dt + my * MOUSE_PITCH * mouse_speed);
     } else if (player_acts()) {
         const float keep = 1.0f - RETURN_RATE * dt;
         s_yaw *= keep > 0.0f ? keep : 0.0f;
@@ -342,6 +404,39 @@ static void update_offset(uint32_t camera) {
     if (s_pitch > PITCH_DOWN_LIMIT) s_pitch = PITCH_DOWN_LIMIT;
     if (s_pitch < -PITCH_UP_LIMIT) s_pitch = -PITCH_UP_LIMIT;
 }
+
+/* The C library's sine and arc tangent may differ in the last bit from one
+ * computer to the next. Online the game must come out the same everywhere, so
+ * these use plain arithmetic only. */
+static double net_sine(double x) {
+    const double pi = 3.14159265358979323846;
+    while (x > pi) x -= 2.0 * pi;
+    while (x < -pi) x += 2.0 * pi;
+    if (x > pi / 2) x = pi - x;
+    if (x < -pi / 2) x = -pi - x;
+    const double q = x * x;
+    return x * (1 - q / 6 * (1 - q / 20 * (1 - q / 42 * (1 - q / 72 * (1 - q / 110)))));
+}
+
+static double net_arc(double y, double x) {
+    const double pi = 3.14159265358979323846;
+    const double ax = fabs(x), ay = fabs(y);
+    if (ax == 0.0 && ay == 0.0) return 0.0;
+    double a = ay < ax ? ay / ax : ax / ay;
+    a = a / (1 + sqrt(1 + a * a));
+    a = a / (1 + sqrt(1 + a * a));
+    const double q = a * a;
+    double r = 4 * a * (1 - q * (1.0 / 3 - q * (1.0 / 5 - q * (1.0 / 7 - q * (1.0 / 9 - q / 11)))));
+    if (ay >= ax) r = pi / 2 - r;
+    if (x < 0) r = pi - r;
+    return y < 0 ? -r : r;
+}
+
+static float sine(float a) { return s_net ? (float)net_sine(a) : sinf(a); }
+static float cosine(float a) {
+    return s_net ? (float)net_sine(a + 3.14159265358979323846 / 2) : cosf(a);
+}
+static float arc(float y, float x) { return s_net ? (float)net_arc(y, x) : atan2f(y, x); }
 
 /* Moves the eye on a circle around the hog, matching the added angles. */
 static void orbit(uint32_t camera, float pitch, float yaw) {
@@ -358,13 +453,13 @@ static void orbit(uint32_t camera, float pitch, float yaw) {
     if (reach < 1.0f || reach > ORBIT_LIMIT) return;
 
     const float turn = yaw * (6.2831853f / 4096.0f);
-    const float lift = atan2f(y, flat) + pitch * (6.2831853f / 4096.0f);
-    const float scale = flat < 1.0f ? 0.0f : reach * cosf(lift) / flat;
-    const float nx = (x * cosf(turn) + z * sinf(turn)) * scale;
-    const float nz = (z * cosf(turn) - x * sinf(turn)) * scale;
+    const float lift = arc(y, flat) + pitch * (6.2831853f / 4096.0f);
+    const float scale = flat < 1.0f ? 0.0f : reach * cosine(lift) / flat;
+    const float nx = (x * cosine(turn) + z * sine(turn)) * scale;
+    const float nz = (z * cosine(turn) - x * sine(turn)) * scale;
     psx_mod_write_word(camera + CAM_EYE, (uint32_t)(int32_t)lroundf(hx + nx));
     psx_mod_write_word(camera + CAM_EYE + 4u,
-                       (uint32_t)(int32_t)lroundf(hy + reach * sinf(lift)));
+                       (uint32_t)(int32_t)lroundf(hy + reach * sine(lift)));
     psx_mod_write_word(camera + CAM_EYE + 8u, (uint32_t)(int32_t)lroundf(hz + nz));
 }
 
@@ -425,7 +520,10 @@ static float wanted_direction(uint32_t battle, uint32_t keys, float* x, float* y
     const uint32_t port = ram_pointer(turn) ? psx_mod_read_word(turn + TURN_PORT) : 2u;
     uint8_t st[4];
     float sx, sy;
-    if (port < 2u && psx_mod_read_local_pad_sticks(port, st)) {
+    if (s_net) {
+        sx = (int8_t)s_in[9] / 127.0f;
+        sy = -(int8_t)s_in[10] / 127.0f;
+    } else if (port < 2u && psx_mod_read_local_pad_sticks(port, st)) {
         sx = (st[0] - 0x80) / 127.0f;
         sy = -(st[1] - 0x80) / 127.0f;
     } else {
@@ -463,7 +561,7 @@ static void walk(uint32_t battle) {
     uint32_t handed = keys & ~(uint32_t)(KEY_UP | KEY_DOWN | KEY_LEFT | KEY_RIGHT);
     int8_t stick = 0;
     if (length > 0.0f) {
-        const int target = (int)lroundf(s_view + atan2f(x, y) * (2048.0f / 3.14159265f));
+        const int target = (int)lroundf(s_view + arc(x, y) * (2048.0f / 3.14159265f));
         const int facing = (int)psx_mod_read_word(hog + HOG_YAW);
         int off = (int)wrap((float)((target - facing) & 0xFFF));
         const int jumps = (keys & KEY_JUMP) &&
@@ -495,16 +593,23 @@ static void forget_view(void) {
     s_walker = 0;
     s_holding = 0;
     s_camera = 0;
+    s_net_mx = s_net_my = 0.0f;
+    s_aim_yaw = s_aim_pitch = 0.0f;
+    s_clock = 0;
+    s_clock_ms = s_last_view_ms = 0;
 }
 
 /* The pointer belongs to the game while a battle camera is running. */
 static void hold_mouse(void) {
     SDL_Window* window = SDL_GetKeyboardFocus();
-    const int battle = s_last_view_ms && SDL_GetTicks() - s_last_view_ms < 300;
+    const int battle = s_last_view_ms && now_ms() - s_last_view_ms < 300;
     if (!battle) {
-        s_yaw = s_pitch = 0.0f;
-        s_walker = 0;
-        s_holding = 0;
+        /* Online this is the game's state, and net_apply's to reset. */
+        if (!s_net) {
+            s_yaw = s_pitch = 0.0f;
+            s_walker = 0;
+            s_holding = 0;
+        }
         s_mouse_free = 0;
     }
     if (!window) return;
@@ -513,7 +618,7 @@ static void hold_mouse(void) {
             SDL_SetWindowRelativeMouseMode(window, false);
         return;
     }
-    const bool* keys = SDL_GetKeyboardState(NULL);
+    const uint8_t* keys = (const uint8_t*)SDL_GetKeyboardState(NULL);
     if (keys[SDL_SCANCODE_ESCAPE]) s_mouse_free = 1;
     else if (SDL_GetMouseState(NULL, NULL)) s_mouse_free = 0;
     const bool hold = battle && !s_mouse_free;
@@ -521,7 +626,91 @@ static void hold_mouse(void) {
         SDL_SetWindowRelativeMouseMode(window, hold);
 }
 
+static void put_half(uint8_t* at, float value) {
+    const int v = value > 32767.0f ? 32767 : value < -32767.0f ? -32767 : (int)lroundf(value);
+    at[0] = (uint8_t)v;
+    at[1] = (uint8_t)(v >> 8);
+}
+
+#ifndef PSX_NO_DEBUG_TOOLS
+/* HM_TEST_LOOK=<file> "mx my rx ry lx ly": mouse counts per tick, sticks
+ * -32767..32767, as if this player moved them (tools/netztest.py). */
+static void test_look(float* mx, float* my, int stick[4]) {
+    const char* path = getenv("HM_TEST_LOOK");
+    FILE* f = path ? fopen(path, "r") : NULL;
+    if (!f) return;
+    float x, y;
+    int v[4];
+    if (fscanf(f, "%f %f %d %d %d %d", &x, &y, &v[0], &v[1], &v[2], &v[3]) == 6) {
+        *mx = x;
+        *my = y;
+        memcpy(stick, v, sizeof v);
+    }
+    fclose(f);
+}
+#endif
+
+/* This participant's input for one tick. Everything read here is the host's. */
+static void net_sample(uint8_t* out) {
+    memset(out, 0, NET_BYTES);
+    hold_mouse();
+    if (!s_net_on) return;
+    out[0] = (uint8_t)(NET_ON | (s_aim ? NET_AIM : 0u) | (s_modern ? NET_MODERN : 0u));
+
+    float mx = 0.0f, my = 0.0f;
+    SDL_GetRelativeMouseState(&mx, &my);
+    SDL_Window* window = SDL_GetKeyboardFocus();
+    if (!window || !SDL_GetWindowRelativeMouseMode(window)) mx = my = 0.0f;
+
+    int stick[4]; /* right x, y, left x, y */
+    pad_stick(SDL_GAMEPAD_AXIS_RIGHTX, SDL_GAMEPAD_AXIS_RIGHTY, &stick[0], &stick[1]);
+    pad_stick(SDL_GAMEPAD_AXIS_LEFTX, SDL_GAMEPAD_AXIS_LEFTY, &stick[2], &stick[3]);
+    uint8_t keys[4] = { 0x80, 0x80, 0x80, 0x80 }; /* lx, ly, rx, ry */
+    psx_keybinds_sticks((const uint8_t*)SDL_GetKeyboardState(NULL), 1, keys);
+    const int bound[4] = { keys[2], keys[3], keys[0], keys[1] };
+    for (int i = 0; i < 4; i++) {
+        const int v = (bound[i] - 0x80) * 258;
+        if (abs(v) > abs(stick[i])) stick[i] = v;
+    }
+#ifndef PSX_NO_DEBUG_TOOLS
+    test_look(&mx, &my, stick);
+#endif
+    if (psx_host_ui_capture_active()) return; /* our menu has the input */
+
+    put_half(out + 1, mx * s_mouse_speed * 4.0f);
+    put_half(out + 3, s_invert * my * s_mouse_speed * 4.0f);
+    put_half(out + 5, stick_value(stick[0]) * s_stick_speed * 1000.0f);
+    put_half(out + 7, s_invert * stick_value(stick[1]) * s_stick_speed * 1000.0f);
+    for (int i = 0; i < 2; i++) {
+        const int v = stick[2 + i] / 258;
+        out[9 + i] = (uint8_t)(int8_t)(v > 127 ? 127 : v < -127 ? -127 : v);
+    }
+}
+
+/* Every participant's input arrives here on all computers alike; the one of
+ * whoever has the turn counts. */
+static void net_apply(uint32_t tick, int seat, const uint8_t* in) {
+    s_net = 1;
+    s_tick = tick;
+    if (s_last_view_ms && now_ms() - s_last_view_ms >= 300) {
+        s_yaw = s_pitch = 0.0f;
+        s_walker = 0;
+        s_holding = 0;
+    }
+    if (seat != hm_net_turn_seat()) return;
+    memcpy(s_in, in, NET_BYTES);
+    s_net_mx += (int16_t)(in[1] | in[2] << 8) / 4.0f;
+    s_net_my += (int16_t)(in[3] | in[4] << 8) / 4.0f;
+}
+
+static const PsxNetplayExtra NET_INPUT = { NET_BYTES, net_sample, net_apply, forget_view };
+
 PSX_MOD_CONSTRUCTOR(hogsofwar_register_free_look_plugin) {
+    psx_netplay_set_extra_input(&NET_INPUT);
+    (void)psx_game_register_netplay_function_entry(FN_CAMERA_FRAME, hook_camera_frame);
+    (void)psx_game_register_netplay_function_entry(FN_CAMERA_VIEW, hook_camera_view);
+    (void)psx_game_register_netplay_function_entry(FN_PLAYER, hook_player);
+    (void)psx_game_register_netplay_function_filter(FN_HOG_FACING, filter_hog_facing);
     (void)psx_mod_register_function_entry_plugin(PLUGIN_ID, FN_CAMERA_FRAME,
                                                  hook_camera_frame);
     (void)psx_mod_register_function_entry_plugin(PLUGIN_ID, FN_CAMERA_VIEW,

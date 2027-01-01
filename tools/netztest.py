@@ -5,10 +5,12 @@ Braucht einen Bau mit -DPSX_DEBUG_TOOLS=ON und Xvfb (Bildschirme :93 bis :95). A
 
   netztest.py start <Bau> <Disc.cue> [Speicherstand-Ordner]
   netztest.py pad a|b <taste[+taste]> [Sekunden]
+  netztest.py blick a|b "<mx my rx ry lx ly>"   Maus je Tick und Sticks dieses Teilnehmers (moderne Steuerung)
   netztest.py bild a|b <datei.png>
   netztest.py status
   netztest.py ende
 
+NETZ_DIREKT=1 überspringt Startmenü und Raum (zwei Instanzen, Spieler 2 und 4 hat b).
 NETZ_WHO=abc startet drei Instanzen. Bedient wird mit den Test-Gamepads, a hostet.
 """
 import heapq
@@ -111,7 +113,8 @@ def start(build, cue, saves=None):
         (d / "menu.ini").write_text(f"address=127.0.0.1:{PROXY}\n")
         (d / "pads").write_text("1 0\n")
         env = dict(os.environ, HOME=str(d / "home"), XDG_DATA_HOME=str(d / "home/share"), XDG_CONFIG_HOME=str(d / "home/config"),
-                   XDG_CACHE_HOME=str(d / "home/cache"), TMPDIR=str(d / "tmp"), PSX_TEST_PADS=str(d / "pads"), PSX_DEBUG_SERVER="1",
+                   XDG_CACHE_HOME=str(d / "home/cache"), TMPDIR=str(d / "tmp"), PSX_TEST_PADS=str(d / "pads"), HM_TEST_LOOK=str(d / "look"),
+                   PSX_DEBUG_SERVER="1",
                    SDL_GAMECONTROLLER_IGNORE_DEVICES_EXCEPT="0x1209/0x4850", SDL_AUDIO_DRIVER="dummy", SDL_VIDEO_DRIVER="x11", LP_NUM_THREADS="4")
         env.pop("WAYLAND_DISPLAY", None)
         log = open(d / "log", "w")
@@ -121,7 +124,14 @@ def start(build, cue, saves=None):
         time.sleep(1)
         env["DISPLAY"] = screen
         env.pop("XAUTHORITY", None)
-        pids.append(subprocess.Popen([str(d / "Frontschweine_Recompiled"), "--debug-port", str(PORTS[who]), "--memcard-dir", str(d / "saves")],
+        net = []
+        if os.environ.get("NETZ_DIREKT"):
+            slot = WHO.index(who)
+            env.update(PSX_NET_SLOTS=str(len(WHO)), PSX_NET_MODE="delay", HM_NET_OWNERS="0,1,0,1")
+            net = ["--no-launcher", "--net-slot", str(slot), "--net-session-id", "7", "--net-bind", f"127.0.0.1:{7777 + slot}"]
+            if slot:
+                net += ["--net-peer", f"127.0.0.1:{PROXY}"]
+        pids.append(subprocess.Popen([str(d / "Frontschweine_Recompiled"), "--debug-port", str(PORTS[who]), "--memcard-dir", str(d / "saves"), *net],
                                      cwd=d, env=env, stdout=log, stderr=subprocess.STDOUT, start_new_session=True).pid)
     (w / "pids").write_text(" ".join(map(str, pids)))
 
@@ -142,6 +152,8 @@ def main():
         start(*args)
     elif cmd == "pad":
         pad(args[0], args[1], float(args[2]) if len(args) > 2 else 0.25)
+    elif cmd == "blick":
+        (work() / args[0] / "look").write_text(args[1] + "\n")
     elif cmd == "bild":
         print(send(args[0], "screenshot_hires", path=str(Path(args[1]).resolve())))
     elif cmd == "status":
