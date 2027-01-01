@@ -287,7 +287,7 @@ class Install:
         if not (build / EXE).is_file():
             raise Problem("Das Bauen ergab kein Programm.")
         skip_top = re.compile(r"CMakeFiles|CMakeCache\.txt|_deps|build\.ninja|\.ninja.*|cmake_install\.cmake|psx-runtime_.*|.*\.a|"
-                              r"disc\.cfg|bios\.cfg|autosave\.txt|psx_last_run_report\.json|menu-version")
+                              r"disc\.cfg|bios\.cfg|autosave\.txt|psx_last_run_report\.json|menu-version|recomp-net|retcomm-rbengine")
         for root, _, files in os.walk(build):
             rel = Path(root).relative_to(build)
             if rel.parts and skip_top.fullmatch(rel.parts[0]):
