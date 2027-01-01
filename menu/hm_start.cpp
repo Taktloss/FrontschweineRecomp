@@ -149,6 +149,11 @@ public:
         return pad->name;
     }
 
+    /* Started with mouse or keyboard: a gamepad that is there still plays, the keys stay live beside it. */
+    void take_pad(SDL_JoystickID used) {
+        if (m_->s.player_src[0] != 2 && count_ > 0) claim(used ? used : (SDL_JoystickID)pads_[0].id);
+    }
+
     bool mod_set(const std::string &p, const std::string &f, const char *o, const std::string &v) override {
         const RecompLauncherCModProvider *x = m_->mods;
         const bool ok = !x ? false
@@ -400,6 +405,7 @@ LngAction run(LauncherPlatform *p, LauncherModel *m, const LauncherTheme *th) {
                 leave_for_old();              /* the old menu knows what is missing, and says it */
                 return old_menu(p, m, th);
             }
+            host.take_pad(input.pad_id());
             pages.arm_live_features();
             switch (work.launch(m->mods, m->in_session, launcher_model_effective_rom_path(m))) {
             case LauncherModPreparation::Request::Ready: m->action = LNG_ACTION_LAUNCH; break;
@@ -414,6 +420,7 @@ LngAction run(LauncherPlatform *p, LauncherModel *m, const LauncherTheme *th) {
             /* the room's game goes on in the session of the runtime */
             const NetStart start = host.room()->result();
             go_on_where_left(false);
+            host.take_pad(input.pad_id());
             if (m->setup_wizard_open || launcher_model_bios_blocks_play(m) || !launcher_model_can_launch(m)) {
                 leave_for_old();
                 return old_menu(p, m, th);

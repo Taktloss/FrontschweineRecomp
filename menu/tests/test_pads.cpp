@@ -27,8 +27,8 @@ int main() {
     SAME(pad_label(four, 2), "Pad B");
 
     s.strict = true;
-    /* one pad or none: the port stays as it is */
-    CHECK(route_pads({}, s, 4, 0).empty() && route_pads({four[0]}, s, 4, 2).empty());
+    /* no pad: the port stays as it is. A single one always plays, also when port 1 is set to the keyboard */
+    CHECK(route_pads({}, s, 4, 0).empty() && route_pads({four[0]}, s, 4, 2) == (Ids{1}));
     /* one player, a menu, a computer's turn: every pad */
     CHECK(route_pads(four, s, 1, 0) == (Ids{1, 2, 3, 4}));
     CHECK(route_pads(four, s, 3, -1) == (Ids{1, 2, 3, 4}));

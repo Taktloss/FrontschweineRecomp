@@ -83,7 +83,7 @@ std::vector<int> assign_pads(const std::vector<PadInfo> &pads, const PadSettings
 
 std::vector<uint32_t> route_pads(const std::vector<PadInfo> &pads, const PadSettings &s, int humans, int turn) {
     std::vector<uint32_t> out;
-    if (pads_present(pads) < 2) return out;
+    if (!pads_present(pads)) return out;
     if (s.strict && humans > 1 && turn >= 0 && turn < kPlayers) {
         const int i = assign_pads(pads, s)[turn];
         if (i >= 0 && pads[i].id) return {pads[i].id};
